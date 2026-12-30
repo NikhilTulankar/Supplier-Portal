@@ -81,14 +81,14 @@
    "label": "Design"
   },
   {
-   "default": "Modern",
+   "default": "Fusion",
    "fieldname": "portal_design",
    "fieldtype": "Select",
    "label": "Portal Design",
-   "options": "Modern\nClassic"
+   "options": "Fusion\nExpress\nModern\nClassic"
   },
   {
-   "description": "Used for buttons and highlights in the Modern design",
+   "description": "Used for buttons and highlights in every design except Classic",
    "fieldname": "brand_color",
    "fieldtype": "Color",
    "label": "Brand Color"
@@ -98,7 +98,7 @@
    "fieldtype": "Column Break"
   },
   {
-   "description": "Shown in place of the title in the Modern design. Untick Private when you upload it, or suppliers cannot see it",
+   "description": "Shown in place of the title in the Express and Modern designs. Untick Private when you upload it, or suppliers cannot see it",
    "fieldname": "portal_logo",
    "fieldtype": "Attach Image",
    "label": "Logo"
