@@ -1,13 +1,15 @@
 <!DOCTYPE html>
-<html lang="en" data-design="{{ design }}"{% if design == "modern" %} style="{{ brand_style }}"{% endif %}>
+<html lang="en" data-design="{{ design }}"{% if design != "classic" %} style="{{ brand_style }}"{% endif %}>
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<meta name="robots" content="noindex">
 	<title>{{ portal_title | e }}</title>
 	<link rel="stylesheet" href="/assets/supplier_portal/css/portal.css?v={{ version }}">
-	{% if design == "modern" %}
+	{% if design != "classic" %}
 	<link rel="stylesheet" href="/assets/supplier_portal/css/portal-modern.css?v={{ version }}">
+	{% if design != "modern" %}<link rel="stylesheet" href="/assets/supplier_portal/css/portal-express.css?v={{ version }}">{% endif %}
+	{% if design == "fusion" %}<link rel="stylesheet" href="/assets/supplier_portal/css/portal-fusion.css?v={{ version }}">{% endif %}
 	<script>
 		// before the first paint, so dark mode does not flash white
 		(function () {
