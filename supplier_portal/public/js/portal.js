@@ -1178,6 +1178,32 @@
 	app.addEventListener("input", (event) => {
 		if (event.target.closest("form") && !event.target.closest("[role=search], #period")) dirty = true;
 	});
+	// downloads: show progress and a readable message, instead of opening an error page
+	app.addEventListener("click", async (event) => {
+		const link = event.target.closest('a[href*="account.download_"]');
+		if (!link || event.ctrlKey || event.metaKey || event.shiftKey) return;
+		event.preventDefault();
+		if (link.getAttribute("aria-busy")) return;
+		link.setAttribute("aria-busy", "true");
+		const label = link.textContent;
+		if (link.classList.contains("btn")) link.textContent = "Preparing PDF…";
+		try {
+			const response = await fetch(link.href, { headers: { Accept: "application/json" } });
+			if (!response.ok) await read(response);
+			const isPdf = link.href.includes("account.download_pdf");
+			const name = isPdf ? `${new URL(link.href).searchParams.get("name").replace(/\//g, "-")}.pdf` : label;
+			const file = document.createElement("a");
+			file.href = URL.createObjectURL(await response.blob());
+			file.download = name;
+			file.click();
+			setTimeout(() => URL.revokeObjectURL(file.href), 60000);
+			toast(`${name} downloaded`);
+		} catch (problem) {
+			toast(problem instanceof TypeError ? "No connection to the server. Check your internet and try again." : problem.message);
+		}
+		link.textContent = label;
+		link.removeAttribute("aria-busy");
+	});
 	// a whole table row opens its first link
 	app.addEventListener("click", (event) => {
 		const row = event.target.closest("tr.row");

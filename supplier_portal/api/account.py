@@ -289,11 +289,41 @@ def download_pdf(doctype, name, supplier=None):
 	doc = get_own_doc(doctype, name, supplier)
 	if doc.docstatus != 1:
 		frappe.throw(_("A PDF is available once your buyer has approved {0}.").format(doc.name))
+	frappe.response.filename = f"{doc.name}.pdf".replace("/", "-")
+	frappe.response.filecontent = make_pdf(doc)
+	frappe.response.type = "pdf"
+
+
+PDF_FALLBACK = "supplier_portal:pdf_fallback"
+
+
+def make_pdf(doc):
+	"""Print the default format, or the plain Standard format if its PDF engine is not working.
+
+	ERPNext v16 formats need Chromium, which does not start on servers that lack its system libraries.
+	"""
+	if not frappe.cache.get_value(PDF_FALLBACK, expires=True):
+		try:
+			return print_pdf(doc)
+		except Exception:
+			frappe.log_error(title="Supplier Portal: default PDF format failed, using Standard")
+			frappe.clear_messages()
+			# do not make every supplier wait for the same failure; try the default again later
+			frappe.cache.set_value(PDF_FALLBACK, 1, expires_in_sec=600)
+	try:
+		return print_pdf(doc, print_format="Standard", pdf_generator="wkhtmltopdf")
+	except Exception:
+		frappe.log_error(title="Supplier Portal: PDF failed")
+		frappe.clear_messages()
+		frappe.throw(_("The PDF could not be created. Please ask your buyer to send it to you."))
+
+
+def print_pdf(doc, **options):
+	# Frappe prefers an engine left in the request over the one asked for here
+	frappe.local.form_dict.pop("pdf_generator", None)
 	frappe.local.flags.ignore_print_permissions = True
 	try:
-		content = frappe.get_print(doctype, doc.name, doc=doc, as_pdf=True)
+		return frappe.get_print(doc.doctype, doc.name, doc=doc, as_pdf=True, **options)
 	finally:
 		frappe.local.flags.ignore_print_permissions = False
-	frappe.response.filename = f"{doc.name}.pdf".replace("/", "-")
-	frappe.response.filecontent = content
-	frappe.response.type = "pdf"
+		frappe.local.form_dict.pop("pdf_generator", None)
