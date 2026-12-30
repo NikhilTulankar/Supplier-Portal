@@ -32,7 +32,7 @@ cd ~/frappe-bench/apps/supplier_portal && git pull ~/src/supplier_portal main
 cd ~/frappe-bench && bench --site your-site migrate && bench --site your-site clear-cache && bench restart
 ```
 
-Your data stays. New features, email alerts and the Modern design are switched on; review them in **Supplier Portal Settings**.
+Your data stays. New features, email alerts and the Fusion design are switched on; review them in **Supplier Portal Settings**.
 
 ## Set up
 
@@ -69,6 +69,16 @@ Everything waiting for you is on the **Supplier Portal** workspace.
 
 Suppliers also get an email for a new order or quote request, rejected goods, an approved invoice and a payment.
 Each alert has its own switch in the settings.
+
+## Designs
+
+Choose the look under **Supplier Portal Settings > Design**. Your brand colour is used in every design except Classic.
+
+- **Fusion** (default): the most urgent job first, every order as a truck on its own lane, and one box that finds jobs,
+  pages and orders. The side menu folds down to icons. Light and dark.
+- **Express**, **Modern** and **Classic**: the earlier designs.
+
+Upgrading to 1.4 switches the portal to Fusion once. You can change it back in the settings.
 
 ## Good to know
 
