@@ -601,6 +601,30 @@ class TestSupplierPortal(TestCase):
 		with as_user(self.other_user):
 			self.assertRaises(frappe.DoesNotExistError, account.download_file, file.name)
 
+	def test_pdf_when_default_engine_is_broken(self):
+		from unittest.mock import patch
+
+		order = self.make_order([self.service])
+		real = frappe.get_print
+		frappe.cache.delete_value(account.PDF_FALLBACK)
+		self.addCleanup(frappe.cache.delete_value, account.PDF_FALLBACK)
+
+		def no_chromium(*args, **kwargs):
+			if kwargs.get("pdf_generator") != "wkhtmltopdf":
+				raise TimeoutError("Chromium took too long to start.")
+			return real(*args, **kwargs)
+
+		# printing needs a web request, which upload() provides
+		with as_user(self.user), upload(), patch("frappe.get_print", side_effect=no_chromium) as get_print:
+			for calls in (2, 3):  # the second download goes straight to the engine that works
+				account.download_pdf("Purchase Order", order.name)
+				self.assertTrue(frappe.response.filecontent.startswith(b"%PDF"))
+				self.assertEqual(get_print.call_count, calls)
+			get_print.side_effect = OSError("no engine at all")
+			self.assertRaises(frappe.ValidationError, account.download_pdf, "Purchase Order", order.name)
+		with as_user(self.other_user):
+			self.assertRaises(frappe.DoesNotExistError, account.download_pdf, "Purchase Order", order.name)
+
 	# ---------- isolation ----------
 
 	def test_supplier_cannot_reach_others(self):
