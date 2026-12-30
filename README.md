@@ -55,7 +55,7 @@ One login can belong to several suppliers; a switcher then appears in the menu.
 | Sends a shipment notice | **Supplier Shipment Notice** with a button that creates the Purchase Receipt |
 | Submits an invoice with a file | Draft **Purchase Invoice** at the order's rates, linked to receipts. A different total is noted in the comments |
 | Follows invoices, payments and the account statement | Nothing to do |
-| Uploads certificates with expiry dates | **Supplier Portal Document** to approve. Suppliers are reminded before expiry |
+| Uploads certificates with expiry dates | **Supplier Portal Document** to approve. Approving adds the file to the Supplier's attachments. Suppliers are reminded before expiry |
 | Asks to change address or bank details | **Supplier Detail Request** to approve |
 | Asks for a new item price from a date, with a reason | **Supplier Price Request**. Approving adds an Item Price for that supplier and ends the previous one |
 | Sees goods accepted, rejected or returned, with the failed inspection values | Nothing to do. It comes from Purchase Receipts and Quality Inspections |
