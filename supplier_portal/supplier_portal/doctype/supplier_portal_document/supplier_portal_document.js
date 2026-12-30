@@ -15,6 +15,7 @@ frappe.ui.form.on("Supplier Portal Document", {
 				label,
 				label
 			);
+		frm.set_intro(__("Approving also adds the file to the attachments of the Supplier."));
 		frm.add_custom_button(__("Approve"), () => decide("Approved", __("Approve"), 0)).addClass("btn-primary");
 		frm.add_custom_button(__("Reject"), () => decide("Rejected", __("Reject"), 1));
 	},
