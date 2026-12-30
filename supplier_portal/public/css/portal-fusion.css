@@ -59,7 +59,7 @@ dialog { background: rgb(255 255 255 / 0.94); }
 .stages b { width: 0; display: flex; justify-content: center; white-space: nowrap; font-size: 14px; color: var(--soft); font-weight: 650; }
 .line { min-height: 74px; border-top: 1px solid var(--line); }
 .line > a { color: var(--ink); text-decoration: none; line-height: 1.35; } .line > a:hover strong { text-decoration: underline; } .line > a strong, .line > a span { display: block; } .line > a span { color: var(--soft); font-size: 14px; }
-.asphalt { position: relative; height: 40px; border-radius: 20px; background: repeating-linear-gradient(90deg, #fff 0 16px, transparent 16px 32px) 14px 50% / 100% 2px no-repeat, #353b52; padding: 0; }
+.asphalt { position: relative; height: 40px; border-radius: 20px; background: repeating-linear-gradient(90deg, #fff 0 16px, transparent 16px 32px) 14px 50% / calc(100% - 32px) 2px no-repeat, #353b52; padding: 0; }
 .asphalt i { position: absolute; inset: 0 auto 0 0; width: calc(44px + (100% - 88px) * var(--at) + 30px); border-radius: 20px; background: linear-gradient(90deg, color-mix(in srgb, var(--brand) 30%, #fff), var(--brand)); }
 .asphalt .truck { position: absolute; width: 76px; bottom: 5px; left: calc(44px + (100% - 88px) * var(--at) - 38px); --panel: #fff; }
 .asphalt .cargo { fill: #fff; stroke: #14172b; stroke-width: 2; } .asphalt .rib { stroke: #14172b; }
@@ -209,3 +209,52 @@ body, [data-mode="dark"] body { background: var(--back); }
 #account a { display: flex; align-items: center; gap: 12px; padding: 11px 10px; border-radius: 14px; color: var(--ink); text-decoration: none; font-weight: 550; } #account a:hover { background: var(--tint); }
 :root { --tint: color-mix(in oklab, var(--back) 45%, #fff); } :root[data-mode="dark"] { --tint: rgb(255 255 255 / 0.07); }
 @media (max-width: 760px) { .me .face { display: grid; width: 38px; height: 38px; } #me { padding: 0; } #me .icon { display: none; } .names { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .me #account .small { display: block; } .me #account strong { max-width: none; white-space: normal; } }
+
+/* compact sizes: more on one screen, text stays readable */
+body { font-size: 14px; }
+h1 { font-size: 26px; letter-spacing: -0.03em; } h2, .lanes > .top h2 { font-size: 16px; letter-spacing: -0.015em; }
+td .soft, .small, .tag, .field .hint, .paper .small { font-size: 12.5px; } .field label, .field .label, .back { font-size: 13.5px; } .tag { padding: 2px 9px; }
+.sum { font-size: 24px; } .price { font-size: 21px; }
+.btn, .tasks .btn { padding: 7px 14px; font-size: 13.5px; border-radius: 11px; }
+.btn.main, a.btn.main, main form > .btn.main { padding: 8px 16px; font-size: 14px; border-radius: 11px; }
+.hero h1 { font-size: 30px; letter-spacing: -0.035em; margin: 10px 0 6px; }
+.hero { min-height: 0; padding: 22px 28px; gap: 28px; border-radius: 22px; margin-bottom: 14px; }
+.hero .step-of { padding: 3px 11px; font-size: 12.5px; } .hero .which { font-size: 14px; } .hero .when { font-size: 16px; margin-top: 6px; } .hero .actions { margin-top: 14px; gap: 8px; } .hero .btn { padding: 8px 16px; font-size: 14px; }
+.hero .road { --w: 72px; } .hero .lane { height: 50px; } .road { --w: 68px; } .lane { height: 46px; border-bottom-width: 5px; } .lane i { height: 5px; bottom: -5px; } .stops b { width: 15px; height: 15px; margin: -10px auto 6px; border-width: 3px; } .stops em { font-size: 13px; } .stops small { font-size: 12.5px; } .roadbox { padding: 16px 10px 14px; }
+.disc { width: 128px; height: 128px; } .disc .icon { width: 54px; height: 54px; }
+.kinds { gap: 10px; margin-bottom: 14px; } .kinds button, .kinds button:disabled { padding: 11px 15px; border-radius: 16px; min-height: 0; } .kinds strong { font-size: 24px; } .kinds span { font-size: 13px; } .kinds .icon { width: 21px; height: 21px; }
+section, main > form, main > table, .threads, .month, .card, main > .desk > form, .column { border-radius: 18px; } section { padding: 16px 20px; margin-bottom: 14px; }
+.lanes { padding: 14px 20px 10px; --side: 190px; --end: 158px; } .lanes > .top { margin-bottom: 6px; } .stages b { font-size: 12.5px; }
+.line { min-height: 52px; } .line > a span { font-size: 12.5px; } .end small { font-size: 13px; } .asphalt { height: 28px; } .asphalt .truck { width: 54px; bottom: 3px; left: calc(44px + (100% - 88px) * var(--at) - 27px); } .asphalt i { width: calc(44px + (100% - 88px) * var(--at) + 20px); }
+.chips { gap: 9px; } .chips a { padding: 8px 15px 8px 9px; gap: 10px; border-radius: 14px; } .chips .icon { width: 34px; height: 34px; padding: 9px; border-radius: 10px; } .chips small { font-size: 12.5px; } .strip { gap: 14px; } .strip section { margin-bottom: 14px; }
+.card { padding: 15px; } .card .top { min-height: 44px; } .card .top .icon, .mono { width: 36px; height: 36px; padding: 9px; border-radius: 11px; } .mono { padding: 0; font-size: 14px; } .cards { gap: 12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); } .life { font-size: 13px; margin: 9px 0 3px; }
+.desk { grid-template-columns: minmax(0, 1fr) 310px; gap: 18px; } main > .desk > form { padding: 18px 22px; }
+.step span { width: 26px; height: 26px; font-size: 14px; border-radius: 8px; } .step { gap: 10px; }
+.stepper button { width: 34px; height: 34px; font-size: 17px; } .stepper input:not([type="file"]) { width: 60px; min-height: 34px; } .stepper { border-radius: 10px; }
+.drop { padding: 13px 15px; gap: 12px; border-radius: 13px; } .drop .icon { width: 36px; height: 36px; padding: 9px; border-radius: 10px; } .drop small { font-size: 12.5px; }
+.band { font-size: 15px; padding: 11px 17px; } .band .truck { width: 46px; } .to { padding: 11px 17px; } .to strong { font-size: 17px; } .to p { font-size: 13px; } .big > div { padding: 9px 17px; } .big strong { font-size: 14.5px; } .big.one strong { font-size: 24px; } .paper ul { padding: 8px 17px; } .paper li, .pair { font-size: 13.5px; } .pair { padding: 4px 17px; } .bill { padding: 18px 0 12px; } .from { padding: 0 17px 13px; } .from strong { font-size: 16px; } .from span { font-size: 14px; } .sumline { font-size: 14.5px; padding: 4px 17px; } .sumline strong { font-size: 16px; } .meterline { padding: 9px 17px 0; font-size: 13px; } .notice, .bill { border-radius: 16px; }
+.dial { width: 78px; height: 78px; } .dial strong { font-size: 17px; } .rings { gap: 14px; } .ring { gap: 14px; } .columns span, .columns em { font-size: 12.5px; }
+.ticket { padding: 10px 12px; gap: 4px; margin-bottom: 8px; border-radius: 12px; font-size: 13px; } .ticket .worth { font-size: 14px; } .column { padding: 11px 9px; min-height: 260px; } .column h2 { font-size: 14.5px; margin-bottom: 9px; }
+.threads .face { width: 36px; height: 36px; font-size: 13px; } .threads a { grid-template-columns: 36px minmax(0, 1fr) auto; } .chat li { font-size: 14px; padding: 9px 14px; border-radius: 15px 15px 15px 5px; } .chat li.mine { border-radius: 15px 15px 5px; }
+dialog { width: min(440px, 100vw); padding: 28px 28px; } dialog h2 { font-size: 21px; } dialog .btn { padding: 8px 16px; }
+#found a { grid-template-columns: 34px minmax(0, 1fr) auto 70px; padding: 7px 8px; gap: 11px; border-radius: 13px; } #found .icon { width: 34px; height: 34px; padding: 9px; border-radius: 10px; } #found b, #found em { font-size: 13px; } #found b { padding: 4px 0; } #found small { font-size: 12.5px; } #jump #found { border-radius: 19px; }
+.round, .me .face { width: 36px; height: 36px; font-size: 13px; } #me { font-size: 13.5px; } #account { width: 244px; border-radius: 18px; } #account a { padding: 8px 9px; border-radius: 10px; }
+@media (min-width: 761px) {
+	.frame { grid-template-columns: 226px minmax(0, 1fr); } [data-side="folded"] .frame { grid-template-columns: 84px minmax(0, 1fr); }
+	.rail { margin: 12px 0 12px 12px; top: 12px; height: calc(100vh - 24px); border-radius: 20px; padding: 0 10px; } .brand { font-size: 17px; padding: 17px 11px 12px; min-height: 52px; } #fold { top: 15px; right: -13px; width: 26px; height: 26px; }
+	.rail nav a { padding: 7px 11px; font-size: 13.5px; border-radius: 11px; gap: 11px; } .rail nav a .icon { width: 18px; height: 18px; } .rail nav a.gap { margin-top: 13px; } [data-side="folded"] .rail nav a { padding: 9px 0; } [data-side="folded"] .rail nav a .icon { width: 20px; height: 20px; }
+	.tools { padding-top: 12px; } main { padding-top: 16px; }
+	#jump { max-width: 480px; } #jump input { min-height: 38px; font-size: 14px; padding: 0 42px 0 40px; } #jump > .icon { left: 14px; top: 10px; width: 18px; height: 18px; } #jump kbd { top: 8px; right: 12px; min-width: 22px; line-height: 20px; font-size: 12px; border-radius: 6px; }
+	main :is(input:not([type="file"]), select), dialog :is(input:not([type="file"]), select) { min-height: 38px; padding-block: 6px; } main :is(input, select, textarea), dialog :is(input, select, textarea) { font-size: 14px; border-radius: 10px; }
+	main .stepper input:not([type="file"]) { min-height: 34px; border-radius: 0; } .stack td { padding-block: 9px; } .stack th { padding-block: 8px; }
+}
+@media (max-width: 1080px) { .desk, section > .desk { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+	.stack td[data-label]::before { font-size: 13.5px; } h1 { font-size: 22px; } .hero { padding: 17px 16px; gap: 12px; border-radius: 20px; } .hero h1 { font-size: 24px; } .hero .btn { padding: 11px 12px; } .hero .road { --w: 58px; } .hero .lane { height: 42px; } .stops em, .stops small { font-size: 11.5px; } .disc { width: 78px; height: 78px; } .disc .icon { width: 34px; height: 34px; }
+	.kinds { gap: 8px; } .kinds button, .kinds button:disabled { padding: 10px 11px; } .kinds strong { font-size: 20px; } .lanes { padding: 12px 14px; } .line { padding: 9px 0; gap: 7px 10px; } section { padding: 14px; } .btn, .tasks .btn { padding: 9px 14px; } .btn.main, a.btn.main, main form > .btn.main { padding: 11px 16px; }
+	#found a { grid-template-columns: 34px minmax(0, 1fr) 66px; } .stepper button { width: 40px; height: 40px; } dialog { width: 100vw; padding: 22px 18px; } .threads a { grid-template-columns: 36px minmax(0, 1fr); } #account a { padding: 11px 9px; }
+}
+@media (min-width: 1081px) { main, .tools { max-width: 1680px; } }
+@media (min-width: 761px) and (max-width: 1080px) {
+	.lanes .stages { display: none; } .line { grid-template-columns: minmax(0, 1fr) auto; gap: 7px 12px; padding: 10px 0; } .line .asphalt { grid-column: 1 / -1; grid-row: 2; }
+}
