@@ -29,7 +29,8 @@ def get_context(context):
 
 	settings = get_settings()
 	context.portal_title = settings.portal_title or _("Supplier portal")
-	context.design = "classic" if settings.portal_design == "Classic" else "modern"
+	design = str(settings.portal_design or "").lower()
+	context.design = design if design in ("classic", "modern", "express") else "fusion"
 	context.brand_style = brand_style(settings.brand_color)
 	context.version = asset_version()
 	context.csrf_token = frappe.sessions.get_csrf_token()
@@ -60,6 +61,6 @@ def public_image(url):
 
 def asset_version():
 	folder = frappe.get_app_path("supplier_portal", "public")
-	files = ("js/portal.js", "js/portal-icons.js", "css/portal.css", "css/portal-modern.css")
+	files = ("js/portal.js", "js/portal-icons.js", "css/portal.css", "css/portal-modern.css", "css/portal-express.css", "css/portal-fusion.css")
 	changed = max(os.path.getmtime(os.path.join(folder, path)) for path in files)
 	return f"{supplier_portal.__version__}-{int(changed)}"
