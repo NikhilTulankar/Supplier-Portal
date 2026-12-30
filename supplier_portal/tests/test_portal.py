@@ -562,6 +562,45 @@ class TestSupplierPortal(TestCase):
 				contrast(mix(DARK_PANEL, brand, 0.26), rgb(style["brand-ink-dark"])), 4.5, color
 			)
 
+	def test_approved_document_is_attached_to_supplier(self):
+		def attached():
+			return frappe.get_all(
+				"File",
+				filters={"attached_to_doctype": "Supplier", "attached_to_name": self.supplier},
+				fields=["name", "file_name", "file_url", "is_private"],
+			)
+
+		def submit(name, content):
+			with as_user(self.user), upload(name, content):
+				account.upload_document("PAN Card")
+			return frappe.get_last_doc("Supplier Portal Document", {"supplier": self.supplier})
+
+		png = b"\x89PNG\r\n\x1a\n" + frappe.generate_hash().encode()
+		before = len(attached())
+		rejected = submit("wrong.png", png + b"rejected")
+		buyer.review_submission(rejected.doctype, rejected.name, "Rejected", "Not readable")
+		self.assertEqual(len(attached()), before)
+
+		doc = submit("pan.png", png)
+		self.assertEqual(len(attached()), before)
+		buyer.review_submission(doc.doctype, doc.name, "Approved")
+		added = [file for file in attached() if file.file_url == doc.attachment]
+		self.assertEqual([(file.file_name, file.is_private) for file in added], [("pan.png", 1)])
+
+		# approving the same file again does not list it twice
+		again = submit("pan-copy.png", png)
+		buyer.review_submission(again.doctype, again.name, "Approved")
+		self.assertEqual(len(attached()), before + 1)
+
+		# removing it from the supplier leaves the approved document's file in place
+		frappe.delete_doc("File", added[0].name)
+		with as_user(self.user):
+			file = next(row for row in account.list_documents()["rows"] if row.name == doc.name).files[0]
+			account.download_file(file.name)
+			self.assertEqual(frappe.response.filecontent, png)
+		with as_user(self.other_user):
+			self.assertRaises(frappe.DoesNotExistError, account.download_file, file.name)
+
 	# ---------- isolation ----------
 
 	def test_supplier_cannot_reach_others(self):

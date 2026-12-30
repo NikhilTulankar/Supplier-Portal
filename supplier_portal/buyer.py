@@ -69,6 +69,8 @@ def review_submission(doctype, name, decision, note=None):
 	doc.db_set({"status": decision, "reviewer_note": note, "reviewed_by": frappe.session.user})
 
 	is_document = doctype == "Supplier Portal Document"
+	if is_document and decision == "Approved":
+		attach_to_supplier(doc)
 	subject = _("{0}: {1}").format(doc.document_type if is_document else doc.request_type, _(decision).lower())
 	notify_supplier(
 		doc.supplier, subject, note or subject, "documents" if is_document else "company"
@@ -116,6 +118,27 @@ def close_notice(notice):
 	if doc.status != "In Transit":
 		frappe.throw(_("{0} is {1}.").format(doc.name, _(doc.status).lower()))
 	doc.db_set("status", "Received")
+
+
+def attach_to_supplier(doc):
+	"""Show an approved document's file in the Supplier's own attachments too.
+
+	Both records point to the same stored file, so nothing is duplicated on disk. Frappe keeps
+	the file until the last record that uses it is deleted.
+	"""
+	for file in frappe.get_all(
+		"File",
+		filters={"attached_to_doctype": doc.doctype, "attached_to_name": doc.name, "is_folder": 0},
+		fields=["file_name", "file_url", "is_private", "content_hash"],
+		order_by="creation asc",
+	):
+		target = {"attached_to_doctype": "Supplier", "attached_to_name": doc.supplier}
+		if frappe.db.exists("File", {**target, "file_url": file.file_url}):
+			continue
+		if file.content_hash and frappe.db.exists("File", {**target, "content_hash": file.content_hash}):
+			continue
+		# the reviewer may approve documents without being allowed to edit the supplier
+		frappe.get_doc({"doctype": "File", **file, **target}).insert(ignore_permissions=True)
 
 
 @frappe.whitelist(methods=["POST"])
