@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en" data-design="{{ design }}"{% if design == "modern" %} style="{{ brand_style }}"{% endif %}>
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="robots" content="noindex">
+	<title>{{ portal_title | e }}</title>
+	<link rel="stylesheet" href="/assets/supplier_portal/css/portal.css?v={{ version }}">
+	{% if design == "modern" %}
+	<link rel="stylesheet" href="/assets/supplier_portal/css/portal-modern.css?v={{ version }}">
+	<script>
+		// before the first paint, so dark mode does not flash white
+		(function () {
+			var mode = null;
+			try { mode = localStorage.getItem("supplier-portal-mode"); } catch (e) {}
+			if (mode !== "dark" && mode !== "light") mode = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+			document.documentElement.dataset.mode = mode;
+		})();
+	</script>
+	<script src="/assets/supplier_portal/js/portal-icons.js?v={{ version }}" defer></script>
+	{% endif %}
+</head>
+<body>
+	<div id="app"><p class="loading">Loading…</p></div>
+	<noscript>This portal needs JavaScript. Please turn it on in your browser.</noscript>
+	<script type="application/json" id="boot">{{ boot_json | safe }}</script>
+	<script src="/assets/supplier_portal/js/portal.js?v={{ version }}" defer></script>
+</body>
+</html>

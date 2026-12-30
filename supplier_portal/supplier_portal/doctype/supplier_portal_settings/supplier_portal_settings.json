@@ -1,0 +1,282 @@
+{
+ "actions": [],
+ "creation": "2026-12-30 10:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "general_section",
+  "portal_title",
+  "welcome_note",
+  "cb1",
+  "default_buyer",
+  "email_suppliers",
+  "design_section",
+  "portal_design",
+  "brand_color",
+  "cb_design",
+  "portal_logo",
+  "actions_section",
+  "allow_quotations",
+  "allow_order_response",
+  "allow_shipments",
+  "cb2",
+  "allow_invoices",
+  "allow_statement",
+  "allow_documents",
+  "allow_price_requests",
+  "alerts_section",
+  "alert_new_order",
+  "alert_new_rfq",
+  "alert_rejection",
+  "cb4",
+  "alert_invoice",
+  "alert_payment",
+  "rules_section",
+  "confirm_orders_from",
+  "invoice_received_only",
+  "invoice_attachment_required",
+  "cb3",
+  "max_file_size_mb",
+  "document_reminder_days"
+ ],
+ "fields": [
+  {
+   "fieldname": "general_section",
+   "fieldtype": "Section Break",
+   "label": "Portal"
+  },
+  {
+   "default": "Supplier portal",
+   "description": "Shown at the top of the portal",
+   "fieldname": "portal_title",
+   "fieldtype": "Data",
+   "label": "Portal Title"
+  },
+  {
+   "description": "Optional notice shown to every supplier on their home page",
+   "fieldname": "welcome_note",
+   "fieldtype": "Small Text",
+   "label": "Welcome Note"
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Gets notified about documents and company detail requests, and when the owner of an order is not an active user",
+   "fieldname": "default_buyer",
+   "fieldtype": "Link",
+   "label": "Default Buyer",
+   "options": "User"
+  },
+  {
+   "default": "1",
+   "fieldname": "email_suppliers",
+   "fieldtype": "Check",
+   "label": "Email suppliers about replies and decisions"
+  },
+  {
+   "fieldname": "design_section",
+   "fieldtype": "Section Break",
+   "label": "Design"
+  },
+  {
+   "default": "Modern",
+   "fieldname": "portal_design",
+   "fieldtype": "Select",
+   "label": "Portal Design",
+   "options": "Modern\nClassic"
+  },
+  {
+   "description": "Used for buttons and highlights in the Modern design",
+   "fieldname": "brand_color",
+   "fieldtype": "Color",
+   "label": "Brand Color"
+  },
+  {
+   "fieldname": "cb_design",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Shown in place of the title in the Modern design. Untick Private when you upload it, or suppliers cannot see it",
+   "fieldname": "portal_logo",
+   "fieldtype": "Attach Image",
+   "label": "Logo"
+  },
+  {
+   "fieldname": "actions_section",
+   "fieldtype": "Section Break",
+   "label": "What suppliers can do"
+  },
+  {
+   "default": "1",
+   "fieldname": "allow_quotations",
+   "fieldtype": "Check",
+   "label": "Quote on requests for quotation"
+  },
+  {
+   "default": "1",
+   "fieldname": "allow_order_response",
+   "fieldtype": "Check",
+   "label": "Confirm orders and request date changes"
+  },
+  {
+   "default": "1",
+   "fieldname": "allow_shipments",
+   "fieldtype": "Check",
+   "label": "Send shipment notices"
+  },
+  {
+   "fieldname": "cb2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "allow_invoices",
+   "fieldtype": "Check",
+   "label": "Submit invoices"
+  },
+  {
+   "default": "1",
+   "fieldname": "allow_statement",
+   "fieldtype": "Check",
+   "label": "See payments and account statement"
+  },
+  {
+   "default": "1",
+   "fieldname": "allow_documents",
+   "fieldtype": "Check",
+   "label": "Upload company documents"
+  },
+  {
+   "default": "1",
+   "fieldname": "allow_price_requests",
+   "fieldtype": "Check",
+   "label": "Ask for price changes"
+  },
+  {
+   "fieldname": "alerts_section",
+   "fieldtype": "Section Break",
+   "label": "Email alerts to suppliers"
+  },
+  {
+   "default": "1",
+   "fieldname": "alert_new_order",
+   "fieldtype": "Check",
+   "label": "New purchase order"
+  },
+  {
+   "default": "1",
+   "description": "Skipped for suppliers ERPNext already emails from the request itself",
+   "fieldname": "alert_new_rfq",
+   "fieldtype": "Check",
+   "label": "New quote request"
+  },
+  {
+   "default": "1",
+   "fieldname": "alert_rejection",
+   "fieldtype": "Check",
+   "label": "Goods rejected or returned"
+  },
+  {
+   "fieldname": "cb4",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "alert_invoice",
+   "fieldtype": "Check",
+   "label": "Invoice approved"
+  },
+  {
+   "default": "1",
+   "fieldname": "alert_payment",
+   "fieldtype": "Check",
+   "label": "Payment made"
+  },
+  {
+   "fieldname": "rules_section",
+   "fieldtype": "Section Break",
+   "label": "Rules"
+  },
+  {
+   "description": "Older orders are not flagged as waiting for confirmation",
+   "fieldname": "confirm_orders_from",
+   "fieldtype": "Date",
+   "label": "Ask for confirmation on orders dated from"
+  },
+  {
+   "default": "1",
+   "fieldname": "invoice_received_only",
+   "fieldtype": "Check",
+   "label": "Stock items can be invoiced only after receipt"
+  },
+  {
+   "default": "1",
+   "fieldname": "invoice_attachment_required",
+   "fieldtype": "Check",
+   "label": "Invoice file is required"
+  },
+  {
+   "fieldname": "cb3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "10",
+   "fieldname": "max_file_size_mb",
+   "fieldtype": "Int",
+   "label": "Largest file size (MB)",
+   "non_negative": 1
+  },
+  {
+   "default": "30",
+   "fieldname": "document_reminder_days",
+   "fieldtype": "Int",
+   "label": "Remind suppliers this many days before a document expires",
+   "non_negative": 1
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-30 10:00:00",
+ "modified_by": "Administrator",
+ "module": "Supplier Portal",
+ "name": "Supplier Portal Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "create": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Purchase Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Purchase User",
+   "share": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}

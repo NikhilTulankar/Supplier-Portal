@@ -1,0 +1,5 @@
+[pre_model_sync]
+
+[post_model_sync]
+supplier_portal.patches.v1_1_defaults
+supplier_portal.patches.v1_2_design

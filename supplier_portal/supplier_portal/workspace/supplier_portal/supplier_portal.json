@@ -1,0 +1,240 @@
+{
+ "doctype": "Workspace",
+ "name": "Supplier Portal",
+ "label": "Supplier Portal",
+ "title": "Supplier Portal",
+ "module": "Supplier Portal",
+ "app": "supplier_portal",
+ "icon": "buying",
+ "public": 1,
+ "is_hidden": 0,
+ "hide_custom": 0,
+ "for_user": "",
+ "parent_page": "",
+ "sequence_id": 30.0,
+ "creation": "2026-12-30 10:00:00",
+ "modified": "2026-12-30 16:00:00",
+ "modified_by": "Administrator",
+ "owner": "Administrator",
+ "docstatus": 0,
+ "idx": 0,
+ "charts": [],
+ "custom_blocks": [],
+ "number_cards": [],
+ "quick_lists": [],
+ "roles": [
+  {
+   "role": "Purchase User"
+  },
+  {
+   "role": "Purchase Manager"
+  },
+  {
+   "role": "System Manager"
+  }
+ ],
+ "content": "[{\"id\": \"h1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Waiting for You</b></span>\", \"col\": 12}}, {\"id\": \"s0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Responses\", \"col\": 3}}, {\"id\": \"s1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Shipments\", \"col\": 3}}, {\"id\": \"s2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Documents\", \"col\": 3}}, {\"id\": \"s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Details\", \"col\": 3}}, {\"id\": \"s4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Prices\", \"col\": 3}}, {\"id\": \"sp\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"c0\", \"type\": \"card\", \"data\": {\"card_name\": \"Purchasing\", \"col\": 4}}, {\"id\": \"c1\", \"type\": \"card\", \"data\": {\"card_name\": \"Portal\", \"col\": 4}}, {\"id\": \"c2\", \"type\": \"card\", \"data\": {\"card_name\": \"Setup\", \"col\": 4}}]",
+ "links": [
+  {
+   "type": "Card Break",
+   "label": "Purchasing",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 5,
+   "onboard": 0
+  },
+  {
+   "type": "Link",
+   "label": "Request for Quotation",
+   "link_type": "DocType",
+   "link_to": "Request for Quotation",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0
+  },
+  {
+   "type": "Link",
+   "label": "Supplier Quotation",
+   "link_type": "DocType",
+   "link_to": "Supplier Quotation",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0
+  },
+  {
+   "type": "Link",
+   "label": "Purchase Order",
+   "link_type": "DocType",
+   "link_to": "Purchase Order",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0
+  },
+  {
+   "type": "Link",
+   "label": "Purchase Receipt",
+   "link_type": "DocType",
+   "link_to": "Purchase Receipt",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0
+  },
+  {
+   "type": "Link",
+   "label": "Purchase Invoice",
+   "link_type": "DocType",
+   "link_to": "Purchase Invoice",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0
+  },
+  {
+   "type": "Card Break",
+   "label": "Portal",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 6,
+   "onboard": 0
+  },
+  {
+   "type": "Link",
+   "label": "Supplier Order Response",
+   "link_type": "DocType",
+   "link_to": "Supplier Order Response",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0
+  },
+  {
+   "type": "Link",
+   "label": "Supplier Shipment Notice",
+   "link_type": "DocType",
+   "link_to": "Supplier Shipment Notice",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0
+  },
+  {
+   "type": "Link",
+   "label": "Supplier Portal Document",
+   "link_type": "DocType",
+   "link_to": "Supplier Portal Document",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0
+  },
+  {
+   "type": "Link",
+   "label": "Supplier Detail Request",
+   "link_type": "DocType",
+   "link_to": "Supplier Detail Request",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0
+  },
+  {
+   "type": "Link",
+   "label": "Supplier Price Request",
+   "link_type": "DocType",
+   "link_to": "Supplier Price Request",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0
+  },
+  {
+   "type": "Link",
+   "label": "Supplier Portal Message",
+   "link_type": "DocType",
+   "link_to": "Supplier Portal Message",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0
+  },
+  {
+   "type": "Card Break",
+   "label": "Setup",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 2,
+   "onboard": 0
+  },
+  {
+   "type": "Link",
+   "label": "Supplier",
+   "link_type": "DocType",
+   "link_to": "Supplier",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0
+  },
+  {
+   "type": "Link",
+   "label": "Supplier Portal Settings",
+   "link_type": "DocType",
+   "link_to": "Supplier Portal Settings",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0
+  }
+ ],
+ "shortcuts": [
+  {
+   "label": "Responses",
+   "type": "DocType",
+   "link_to": "Supplier Order Response",
+   "doc_view": "List",
+   "color": "Orange",
+   "format": "{} pending",
+   "stats_filter": "{\"status\": \"Pending Review\"}"
+  },
+  {
+   "label": "Shipments",
+   "type": "DocType",
+   "link_to": "Supplier Shipment Notice",
+   "doc_view": "List",
+   "color": "Orange",
+   "format": "{} pending",
+   "stats_filter": "{\"status\": \"In Transit\"}"
+  },
+  {
+   "label": "Documents",
+   "type": "DocType",
+   "link_to": "Supplier Portal Document",
+   "doc_view": "List",
+   "color": "Orange",
+   "format": "{} pending",
+   "stats_filter": "{\"status\": \"Pending Review\"}"
+  },
+  {
+   "label": "Details",
+   "type": "DocType",
+   "link_to": "Supplier Detail Request",
+   "doc_view": "List",
+   "color": "Orange",
+   "format": "{} pending",
+   "stats_filter": "{\"status\": \"Pending Review\"}"
+  },
+  {
+   "label": "Prices",
+   "type": "DocType",
+   "link_to": "Supplier Price Request",
+   "doc_view": "List",
+   "color": "Orange",
+   "format": "{} pending",
+   "stats_filter": "{\"status\": \"Pending Review\"}"
+  }
+ ]
+}
