@@ -1,0 +1,109 @@
+{
+ "actions": [],
+ "creation": "2026-12-31 10:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "enabled",
+  "account_section",
+  "phone_number_id",
+  "access_token",
+  "cb1",
+  "default_country_code",
+  "api_version",
+  "template_section",
+  "template_help",
+  "template_name",
+  "template_language"
+ ],
+ "fields": [
+  {
+   "description": "Suppliers get the same alerts as by email. Each supplier login turns them on for its own number",
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Send WhatsApp alerts to suppliers"
+  },
+  {
+   "fieldname": "account_section",
+   "fieldtype": "Section Break",
+   "label": "WhatsApp Business account"
+  },
+  {
+   "description": "From WhatsApp Manager > API Setup. This is not the phone number itself",
+   "fieldname": "phone_number_id",
+   "fieldtype": "Data",
+   "label": "Phone Number ID",
+   "mandatory_depends_on": "enabled"
+  },
+  {
+   "description": "Use a permanent token of a system user, not the 24-hour test token",
+   "fieldname": "access_token",
+   "fieldtype": "Password",
+   "label": "Access Token",
+   "mandatory_depends_on": "enabled"
+  },
+  {
+   "fieldname": "cb1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "91",
+   "description": "Added to 10-digit numbers",
+   "fieldname": "default_country_code",
+   "fieldtype": "Data",
+   "label": "Default Country Code"
+  },
+  {
+   "default": "v26.0",
+   "description": "Raise this when Meta retires the version",
+   "fieldname": "api_version",
+   "fieldtype": "Data",
+   "label": "API Version"
+  },
+  {
+   "fieldname": "template_section",
+   "fieldtype": "Section Break",
+   "label": "Message template"
+  },
+  {
+   "fieldname": "template_help",
+   "fieldtype": "HTML",
+   "options": "<p>WhatsApp only delivers alerts that use an approved template. Create one in WhatsApp Manager with category <b>Utility</b> and this body, then enter its name here:</p><blockquote>Hello &#123;&#123;1&#125;&#125;, there is an update on the supplier portal.<br><br>*&#123;&#123;2&#125;&#125;*<br>&#123;&#123;3&#125;&#125;<br><br>Open the supplier portal to see the details.</blockquote><p class=\"text-muted\">1 is the supplier, 2 the subject and 3 the details.</p>"
+  },
+  {
+   "default": "supplier_portal_alert",
+   "fieldname": "template_name",
+   "fieldtype": "Data",
+   "label": "Template Name",
+   "mandatory_depends_on": "enabled"
+  },
+  {
+   "default": "en",
+   "description": "The code shown in WhatsApp Manager, such as en, en_US or hi",
+   "fieldname": "template_language",
+   "fieldtype": "Data",
+   "label": "Template Language"
+  }
+ ],
+ "issingle": 1,
+ "links": [],
+ "modified": "2026-12-31 11:00:00",
+ "modified_by": "Administrator",
+ "module": "Supplier Portal",
+ "name": "Supplier WhatsApp Settings",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "email": 1,
+   "print": 1,
+   "read": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  }
+ ],
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
