@@ -1,7 +1,7 @@
 import frappe
 from frappe import _
 from frappe.query_builder.functions import Coalesce, Sum
-from frappe.utils import add_months, cint, flt, today
+from frappe.utils import add_months, cint, flt, getdate, today
 
 from supplier_portal.api.orders import get_open_order
 from supplier_portal.quantities import order_lines
@@ -41,6 +41,9 @@ def list_invoices(supplier=None, view="all", start=0):
 			pi.bill_date,
 			pi.posting_date,
 			pi.due_date,
+			pi.portal_payment_date,
+			pi.on_hold,
+			pi.release_date,
 			pi.docstatus,
 			pi.status,
 			pi.is_return,
@@ -83,9 +86,61 @@ def describe_invoice(row):
 		row.state = "Partly paid"
 	else:
 		row.state = "Unpaid"
-	for field in ("docstatus", "status", "is_return"):
+	row.payment = expected_payment(row)
+	for field in ("docstatus", "status", "is_return", "on_hold", "release_date", "portal_payment_date"):
 		row.pop(field, None)
 	return row
+
+
+def expected_payment(row):
+	"""When the supplier can expect the money: the date accounts planned, otherwise the due date."""
+	if row.state in ("Under review", "Debit note", "Paid"):
+		return None
+	held = cint(row.on_hold) and (not row.release_date or getdate(row.release_date) > getdate(today()))
+	planned = row.portal_payment_date
+	return {
+		"date": None if held else planned or row.due_date,
+		"planned": bool(planned) and not held,
+		"held": bool(held),  # the reason is an internal comment, so it is not sent
+		"late": not held and is_overdue(planned or row.due_date),
+	}
+
+
+@frappe.whitelist()
+def get_upcoming(supplier=None):
+	"""Unpaid invoices by the date the money is expected, plus what is still being checked."""
+	supplier = current_supplier(supplier)
+	require_feature("allow_statement")
+	rows = frappe.get_all(
+		"Purchase Invoice",
+		filters={"supplier": supplier, "docstatus": 1, "outstanding_amount": [">", 0], "is_return": 0},
+		fields=[
+			"name",
+			"bill_no",
+			"due_date",
+			"portal_payment_date",
+			"on_hold",
+			"release_date",
+			"docstatus",
+			"status",
+			"is_return",
+			"grand_total",
+			"currency",
+			"outstanding_amount",
+			"party_account_currency",
+		],
+		limit=500,
+	)
+	rows = [describe_invoice(row) for row in rows]
+	rows.sort(key=lambda row: (row.payment["date"] is None, str(row.payment["date"] or "")))
+	review = frappe.get_all(
+		"Purchase Invoice",
+		filters={"supplier": supplier, "docstatus": 0, "owner": ["in", portal_users(supplier)]},
+		fields=["name", "bill_no", "grand_total", "currency", "creation"],
+		order_by="creation asc",
+		limit=100,
+	)
+	return {"rows": rows, "review": review}
 
 
 @frappe.whitelist()
@@ -98,7 +153,8 @@ def get_invoice(name, supplier=None):
 				field: doc.get(field)
 				for field in (
 					"name bill_no bill_date posting_date due_date docstatus status is_return grand_total "
-					"net_total currency outstanding_amount party_account_currency company"
+					"net_total currency outstanding_amount party_account_currency company "
+					"portal_payment_date on_hold release_date creation"
 				).split()
 			}
 		)

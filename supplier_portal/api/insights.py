@@ -53,10 +53,20 @@ def get_calendar(supplier=None, month=None):
 				"supplier": supplier,
 				"docstatus": 1,
 				"outstanding_amount": [">", 0],
-				"due_date": ["between", [first, last]],
 			},
-			fields=["name", "bill_no", "due_date", "outstanding_amount", "party_account_currency"],
+			fields=[
+				"name",
+				"bill_no",
+				"due_date",
+				"portal_payment_date",
+				"outstanding_amount",
+				"party_account_currency",
+			],
 		):
+			# the date accounts planned, if there is one
+			row.due_date = row.portal_payment_date or row.due_date
+			if not row.due_date or not first <= getdate(row.due_date) <= last:
+				continue
 			events.append(
 				{
 					"kind": "payment",

@@ -3,6 +3,7 @@ from frappe import _
 from frappe.query_builder.functions import Count, Sum
 from frappe.utils import add_days, add_months, cint, date_diff, flt, getdate, today
 
+from supplier_portal.api.billing import get_upcoming
 from supplier_portal.api.orders import ORDER_FIELDS, add_progress
 from supplier_portal.api.rfq import get_rfqs
 from supplier_portal.quantities import OPEN_STATUSES
@@ -58,6 +59,9 @@ def get_tasks(supplier, settings, orders):
 			add("confirm", order.name, _("Confirm {0}").format(order.name), items_text(order), order.schedule_date)
 		elif cint(settings.allow_shipments) and order.can_ship and is_due_soon(order.next_delivery):
 			add("ship", order.name, _("Ship {0}").format(order.name), items_text(order), order.next_delivery)
+		# service work has no fixed moment, so it is asked for once the order's date is near
+		elif order.can_report and is_due_soon(order.next_delivery):
+			add("service", order.name, _("Report work on {0}").format(order.name), items_text(order), order.next_delivery)
 		if cint(settings.allow_invoices) and order.can_invoice:
 			add("invoice", order.name, _("Invoice {0}").format(order.name), items_text(order))
 	if cint(settings.allow_documents):
@@ -131,7 +135,27 @@ def get_money(supplier):
 		.select(Count(pi.name))
 		.where((pi.supplier == supplier) & (pi.docstatus == 0) & pi.owner.isin(users))
 	).run()[0][0]
-	return {"balances": list(money.values()), "under_review": review}
+	return {"balances": list(money.values()), "under_review": review, "next": next_payment(supplier)}
+
+
+def next_payment(supplier):
+	"""The nearest expected payment that is not late, with everything expected on the same day."""
+	rows = [row for row in get_upcoming(supplier)["rows"] if row.payment["date"] and not row.payment["late"]]
+	if not rows:
+		return None
+	first = rows[0]
+	same = [
+		row
+		for row in rows
+		if getdate(row.payment["date"]) == getdate(first.payment["date"])
+		and row.party_account_currency == first.party_account_currency
+	]
+	return {
+		"date": first.payment["date"],
+		"amount": sum(flt(row.outstanding_amount) for row in same),
+		"currency": first.party_account_currency,
+		"planned": all(row.payment["planned"] for row in same),
+	}
 
 
 def get_on_time(supplier):
