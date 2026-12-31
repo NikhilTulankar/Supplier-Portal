@@ -101,6 +101,7 @@ class TestSupplierPortal(TestCase):
 				"invoice_received_only": 1,
 				"invoice_attachment_required": 1,
 				"allow_invoices": 1,
+				"service_approval_required": 0,  # covered in test_services
 				"allow_price_requests": 1,
 				"alert_new_order": 1,
 				"alert_new_rfq": 1,
