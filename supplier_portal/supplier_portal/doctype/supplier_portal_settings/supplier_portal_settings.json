@@ -19,6 +19,7 @@
   "allow_quotations",
   "allow_order_response",
   "allow_shipments",
+  "allow_service_reports",
   "cb2",
   "allow_invoices",
   "allow_statement",
@@ -31,10 +32,12 @@
   "cb4",
   "alert_invoice",
   "alert_payment",
+  "alert_payment_date",
   "rules_section",
   "confirm_orders_from",
   "invoice_received_only",
   "invoice_attachment_required",
+  "service_approval_required",
   "cb3",
   "max_file_size_mb",
   "document_reminder_days"
@@ -127,6 +130,12 @@
    "label": "Send shipment notices"
   },
   {
+   "default": "1",
+   "fieldname": "allow_service_reports",
+   "fieldtype": "Check",
+   "label": "Report finished work on service orders"
+  },
+  {
    "fieldname": "cb2",
    "fieldtype": "Column Break"
   },
@@ -157,7 +166,7 @@
   {
    "fieldname": "alerts_section",
    "fieldtype": "Section Break",
-   "label": "Email alerts to suppliers"
+   "label": "Alerts to suppliers by email and WhatsApp"
   },
   {
    "default": "1",
@@ -195,6 +204,12 @@
    "label": "Payment made"
   },
   {
+   "default": "1",
+   "fieldname": "alert_payment_date",
+   "fieldtype": "Check",
+   "label": "Payment date planned or changed"
+  },
+  {
    "fieldname": "rules_section",
    "fieldtype": "Section Break",
    "label": "Rules"
@@ -216,6 +231,13 @@
    "fieldname": "invoice_attachment_required",
    "fieldtype": "Check",
    "label": "Invoice file is required"
+  },
+  {
+   "default": "1",
+   "depends_on": "allow_service_reports",
+   "fieldname": "service_approval_required",
+   "fieldtype": "Check",
+   "label": "Services can be invoiced only after you approve the work"
   },
   {
    "fieldname": "cb3",
