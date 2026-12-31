@@ -17,6 +17,22 @@ CUSTOM_FIELDS = {
 			"module": "Supplier Portal",
 		}
 	],
+	"Purchase Invoice": [
+		{
+			"fieldname": "portal_payment_date",
+			"label": "Planned Payment Date",
+			"fieldtype": "Date",
+			"insert_after": "due_date",
+			"description": "Shown to the supplier on the portal. Set it with Supplier Portal > Plan Payment",
+			"depends_on": "eval:doc.docstatus == 1",
+			"read_only": 1,
+			"no_copy": 1,
+			"allow_on_submit": 1,
+			"in_standard_filter": 1,
+			"print_hide": 1,
+			"module": "Supplier Portal",
+		}
+	],
 	"Request for Quotation Supplier": [
 		{
 			"fieldname": "portal_declined",

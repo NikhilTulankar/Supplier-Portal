@@ -23,6 +23,8 @@ doctype_js = {
 	"Supplier": "public/js/desk_supplier.js",
 }
 
+doctype_list_js = {"Purchase Invoice": "public/js/desk_purchase_invoice_list.js"}
+
 doc_events = {
 	"Request for Quotation": {"on_submit": "supplier_portal.events.alert_new_rfq"},
 	"Purchase Order": {"on_submit": "supplier_portal.events.alert_new_order"},
@@ -37,5 +39,7 @@ doc_events = {
 		"on_trash": "supplier_portal.events.receipt_deleted",
 	},
 }
+
+default_log_clearing_doctypes = {"Supplier WhatsApp Message": 90}
 
 scheduler_events = {"daily": ["supplier_portal.events.remind_expiring_documents"]}

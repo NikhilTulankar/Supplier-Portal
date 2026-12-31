@@ -56,7 +56,7 @@ def remind_expiring_documents():
 			)
 
 
-# ---------- email alerts ----------
+# ---------- alerts ----------
 
 
 def alerts_on(fieldname):
@@ -81,13 +81,13 @@ def alert_new_rfq(doc, method=None):
 	if not alerts_on("alert_new_rfq"):
 		return
 	for row in doc.suppliers:
-		if not cint(row.send_email):
-			notify_supplier(
-				row.supplier,
-				_("{0} asks for your quotation ({1})").format(doc.company, doc.name),
-				_("Open the request to see the items and send your prices."),
-				link("rfqs", doc.name),
-			)
+		notify_supplier(
+			row.supplier,
+			_("{0} asks for your quotation ({1})").format(doc.company, doc.name),
+			_("Open the request to see the items and send your prices."),
+			link("rfqs", doc.name),
+			email=not cint(row.send_email),  # ERPNext emails the others itself
+		)
 
 
 def alert_new_order(doc, method=None):
