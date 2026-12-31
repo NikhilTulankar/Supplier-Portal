@@ -8,7 +8,9 @@
 
 	const boot = JSON.parse(document.getElementById("boot").textContent);
 	const can = boot.features;
-	const modern = boot.design === "modern";
+	const express = !["modern", "classic"].includes(boot.design);
+	const fusion = boot.design === "fusion"; // builds on Express
+	const modern = express || boot.design === "modern"; // both share the frame and icons
 	const app = document.getElementById("app");
 	let supplier = pickSupplier();
 	let counts = {};
@@ -154,7 +156,39 @@
 	const tag = (status) => html`<span class="tag ${TAGS[status] || ""}">${LABELS[status] || status}</span>`;
 
 	const STAGES = [["confirmed", "Confirmed"], ["shipped", "Shipped"], ["received", "Received"], ["invoiced", "Invoiced"], ["paid", "Paid"]];
+	const TRUCK = new Markup(`<svg class="truck" viewBox="0 0 92 46" aria-hidden="true">
+		<rect class="cargo" x="2" y="4" width="54" height="30" rx="4"/><path class="rib" d="M15 10v18M28 10v18M41 10v18"/>
+		<path class="cab" d="M59 12h14.5c1.6 0 3 .8 3.9 2.100l8.200 11.600c.600.800.900 1.700.900 2.700V34H59z"/><path class="glass" d="M64 16.500h8.600l5.900 8.500H64z"/>
+		<circle class="tyre" cx="17" cy="37" r="7"/><circle class="tyre" cx="42" cy="37" r="7"/><circle class="tyre" cx="73" cy="37" r="7"/>
+		<circle class="hub" cx="17" cy="37" r="2.600"/><circle class="hub" cx="42" cy="37" r="2.600"/><circle class="hub" cx="73" cy="37" r="2.600"/></svg>`);
+
+	/** How far along an order is, in words for screen readers. */
+	const inWords = (progress) => STAGES.filter(([key]) => progress[key] !== null).map(([key, label]) => `${label} ${progress[key]}%`).join(", ");
+
+	/** Express and Fusion: the order as a road, with the truck at the furthest point reached. */
+	const road = (progress) => {
+		const shown = STAGES.filter(([key]) => progress[key] !== null);
+		let at = 0;
+		shown.forEach(([key], i) => { if (progress[key] > 0) at = i ? i - 1 + progress[key] / 100 : 0; });
+		const summary = shown.map(([key, label]) => `${label} ${progress[key]}%`).join(", ");
+		return html`<div class="road" role="img" aria-label="${summary}" style="--at:${at / (shown.length - 1)};--stops:${shown.length}">
+			<div class="lane"><i></i>${TRUCK}</div><div class="stops">${shown.map(([key, label]) => html`<span class="${progress[key] >= 100 ? "full" : progress[key] ? "part" : ""}"><b></b><em>${label}</em><small>${
+				key === "confirmed" ? (progress[key] ? "Yes" : "Not yet") : `${progress[key]}%`}</small></span>`)}</div></div>`;
+	};
+	const step = (n, text) => (express ? html`<h2 class="step"><span>${n}</span>${text}</h2>` : "");
+
+	/** Express design: a form next to a live picture of the paper it produces. */
+	const withPaper = (form) => (express ? html`<div class="desk">${form}<aside class="paper" id="paper" aria-label="Preview"></aside></div>` : form);
+	function bindPaper(form, draw) {
+		if (!express) return;
+		const show = () => { $("#paper").innerHTML = String(draw(Object.fromEntries(new FormData(form)), itemRows())); };
+		form.addEventListener("input", show);
+		show();
+	}
+	const line = (label, value) => html`<div class="pair"><span>${label}</span><strong class="${value ? "" : "blank"}">${value || "Not filled in"}</strong></div>`;
+
 	const track = (progress, big) => {
+		if (express && big) return html`<section class="roadbox">${road(progress)}</section>`;
 		const shown = STAGES.filter(([key]) => progress[key] !== null);
 		const summary = shown.map(([key, label]) => `${label} ${progress[key]}%`).join(", ");
 		return html`<div class="track ${big ? "big" : ""}" role="img" aria-label="${summary}" title="${summary}">${shown.map(
@@ -197,8 +231,10 @@
 			${type === "number" ? html`step="any"` : ""}>`, hint, wide);
 	const textarea = (name, label, { value = "", hint = "", required = false } = {}) =>
 		field(name, label, html`<textarea id="f-${name}" name="${name}" ${required ? html`required` : ""} maxlength="2000">${value}</textarea>`, hint, true);
-	const upload = (label, required, hint) =>
-		field("file", label, html`<input id="f-file" name="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.xlsx,.docx" ${required ? html`required` : ""}>`,
+	const upload = (label, required, hint) => express
+		? html`<div class="field wide"><span class="label">${label}</span><label class="drop"><input id="f-file" name="file" type="file" aria-label="${label}" accept=".pdf,.png,.jpg,.jpeg,.xlsx,.docx" ${required ? html`required` : ""}>
+			${icon("document")}<span><strong>Drop a file here or choose one</strong><small>${hint || `PDF, image, Word or Excel, up to ${boot.max_mb} MB`}</small></span></label></div>`
+		: field("file", label, html`<input id="f-file" name="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.xlsx,.docx" ${required ? html`required` : ""}>`,
 			hint || `PDF, image, Word or Excel, up to ${boot.max_mb} MB`, true);
 
 	const SECTIONS = { "Request for Quotation": "rfqs", "Purchase Order": "orders", "Purchase Receipt": "receipts", "Purchase Invoice": "invoices" };
@@ -302,27 +338,33 @@
 
 	// ---------- pages ----------
 
+	const VERBS = { quote: "Quote", confirm: "Confirm", ship: "Ship", invoice: "Invoice", document: "Renew" };
+	const jobLink = (task) => ({
+		quote: path("rfqs", task.name), confirm: path("orders", task.name), ship: path("orders", task.name, "ship"),
+		invoice: path("orders", task.name, "invoice"), document: path("documents"),
+	}[task.kind]);
+
 	const pages = {
 		async home() {
 			const data = await get("home.get_home");
 			setCounts(data);
-			const verbs = { quote: "Quote", confirm: "Confirm", ship: "Ship", invoice: "Invoice", document: "Renew" };
-			const target = (task) => ({
-				quote: path("rfqs", task.name), confirm: path("orders", task.name), ship: path("orders", task.name, "ship"),
-				invoice: path("orders", task.name, "invoice"), document: path("documents"),
-			}[task.kind]);
+			if (fusion) return fusionHome(data);
 			const shown = modern ? data.tasks.slice(0, 60) : data.tasks.slice(0, 12);
 			if (modern) after(bindTaskFilters);
 
-			return html`
-				${boot.welcome ? html`<div class="note pre">${boot.welcome}</div>` : ""}
+			const next = data.deliveries[0];
+			const headline = data.tasks.length ? `${plural(data.tasks.length, "thing")} waiting on you` : "Nothing is waiting on you";
+			const hero = express ? html`<div class="hero"><div class="say"><h1>${headline}</h1>${boot.welcome ? html`<p class="pre">${boot.welcome}</p>` : ""}</div>
+				${next ? html`<div class="next"><div><span>Next delivery</span><a href="${path("orders", next.name)}">${next.name}</a><p>${next.items}</p></div><div class="when">${due(next.date)}</div></div>${road(next.progress)}` : ""}</div>` : "";
+			return html`${hero}
+				${boot.welcome && !express ? html`<div class="note pre">${boot.welcome}</div>` : ""}
 				<div class="home"><div>
-					<section><h1>${data.tasks.length ? `${plural(data.tasks.length, "thing")} waiting on you` : "Nothing is waiting on you"}</h1>
+					<section>${express ? "" : html`<h1>${data.tasks.length ? `${plural(data.tasks.length, "thing")} waiting on you` : "Nothing is waiting on you"}</h1>`}
 						${modern && data.tasks.length ? taskFilters(data.tasks) : ""}
 						${shown.length ? html`<ul class="tasks">${shown.map((task) => html`<li data-kind="${task.kind}">${icon(task.kind)}
 							<div><strong>${task.title}</strong><div class="soft small">${task.detail}</div></div>
 							<div class="due">${due(task.due)}</div>
-							<a class="btn" href="${target(task)}" aria-label="${task.title}">${verbs[task.kind]}</a></li>`)}</ul>`
+							<a class="btn" href="${jobLink(task)}" aria-label="${task.title}">${VERBS[task.kind]}</a></li>`)}</ul>`
 							: html`<p class="lead">New quote requests, orders and reminders will show up here.</p>`}
 						${data.tasks.length > shown.length ? html`<p class="soft small" style="margin-top:12px">And ${data.tasks.length - shown.length} more in the sections on the menu.</p>` : ""}
 					</section>
@@ -358,6 +400,7 @@
 			if (action === "invoice") return invoiceForm(name);
 			if (name) return orderPage(name);
 			const { view = "open", search = "" } = query();
+			if (express && view === "board") return orderBoard();
 			const first = await get("orders.list_orders", { view, search });
 			const row = (order) => html`<tr class="row"><td><a href="${path("orders", order.name)}">${order.name}</a><div class="soft">${date(order.transaction_date)}</div></td>
 				<td>${items(order)}</td><td data-label="Deliver by">${order.next_delivery ? due(order.next_delivery) : date(order.schedule_date)}</td>
@@ -372,7 +415,7 @@
 				more("orders.list_orders", { view, search }, first, row);
 			});
 			return html`<div class="head"><h1>Orders</h1></div>
-				<div class="bar">${tabs(view, [["open", "Open"], ["done", "Completed"], ["all", "All"]], "orders")}
+				<div class="bar">${orderTabs(view)}
 				${modern && !search ? "" : html`<form id="find" role="search"><input name="search" type="search" placeholder="Find an order number" aria-label="Find an order number" value="${search}"></form>`}</div>
 				${first.rows.length ? html`<table class="stack"><thead><tr><th>Order</th><th>Items</th><th>Deliver by</th><th>Progress, confirmed to paid</th><th class="num">Value</th><th>Status</th></tr></thead>
 				<tbody id="rows">${first.rows.map(row)}</tbody></table>${moreButton(first)}`
@@ -439,7 +482,12 @@
 				? html`<span class="late">Expired ${date(row.expiry_date)}</span>` : date(row.expiry_date);
 			return html`<div class="head"><div><h1>Documents</h1><p class="lead">Certificates and registrations your buyer keeps on file. You get a reminder before one expires.</p></div>
 				${can.allow_documents ? html`<button class="btn main" id="add">Upload document</button>` : ""}</div>
-				${data.rows.length ? html`<table class="stack"><thead><tr><th>Document</th><th>Valid until</th><th>File</th><th>Status</th></tr></thead><tbody>
+				${express && data.rows.length ? html`<div class="cards">${data.rows.map((row) => {
+					const left = row.expiry_date ? daysFromToday(row.expiry_date) : null;
+					return html`<article class="card"><div class="top">${icon("document")}${tag(row.status)}</div><h2>${row.document_type}</h2><p class="soft">${row.document_number || "No number"}</p>
+						<div class="life ${left !== null && left <= 30 ? "short" : ""}"><span class="meter"><i style="width:${left === null ? 100 : Math.max(Math.min((100 * left) / 365, 100), 3)}%"></i></span><span>${left === null ? "Does not expire" : left < 0 ? `Expired ${date(row.expiry_date)}` : `Valid until ${date(row.expiry_date)}`}</span></div>
+						${row.reviewer_note ? html`<p class="small">Buyer: ${row.reviewer_note}</p>` : ""}<div class="small">${files(row.files)}</div></article>`;
+				})}</div>` : data.rows.length ? html`<table class="stack"><thead><tr><th>Document</th><th>Valid until</th><th>File</th><th>Status</th></tr></thead><tbody>
 				${data.rows.map((row) => html`<tr><td>${row.document_type}<div class="soft">${row.document_number}</div></td><td data-label="Valid until">${expiry(row)}</td>
 					<td data-label="File">${files(row.files)}</td><td data-label="Status"><div>${tag(row.status)}${row.reviewer_note ? html`<div class="soft">${row.reviewer_note}</div>` : ""}</div></td></tr>`)}
 				</tbody></table>` : empty("No documents yet", "Upload your tax registration first; most buyers need it before paying.")}`;
@@ -460,7 +508,7 @@
 				},
 			})));
 			return html`<div class="head"><div><h1>${data.supplier_name}</h1><p class="lead">What your buyer has on record for you.</p></div><button class="btn main" id="change">Ask to change details</button></div>
-				<section><dl class="facts">${fact("Address", data.address)}${fact("Tax ID", data.tax_id)}${fact("Email", data.email)}${fact("Phone", data.phone)}${fact("Payment terms", data.payment_terms)}
+				<section ${data.address || data.tax_id || data.email || data.phone || data.payment_terms || data.banks.length ? "" : html`hidden`}><dl class="facts">${fact("Address", data.address)}${fact("Tax ID", data.tax_id)}${fact("Email", data.email)}${fact("Phone", data.phone)}${fact("Payment terms", data.payment_terms)}
 				${data.banks.map((bank) => fact("Bank account", `${bank.bank || ""}\n${bank.account_name || ""} ${bank.number || ""}\n${bank.branch_code || ""}`.trim()))}</dl></section>
 				<section><h2>People with access</h2><ul>${data.users.map((user) => html`<li>${user.full_name} <span class="soft">${user.email}</span></li>`)}</ul>
 				<p class="soft small" style="margin-top:8px">To add or remove someone, ask your buyer.</p></section>
@@ -469,6 +517,122 @@
 					<td data-label="Status"><div>${tag(row.status)}${row.reviewer_note ? html`<div class="soft">${row.reviewer_note}</div>` : ""}</div></td></tr>`)}</tbody></table></section>` : ""}`;
 		},
 	};
+
+	/** Fusion: money, delivery and the latest message, side by side. */
+	const facts3 = (data) => html`<div class="strip">${data.money ? moneyPanel(data.money) : ""}
+		${data.on_time ? html`<section><h2>On-time delivery</h2><p class="sum">${data.on_time.percent}%</p><p class="soft small">of ${plural(data.on_time.count, "item")} received in the last 12 months</p></section>` : ""}
+		${data.messages.length ? html`<section><h2>From your buyer</h2><p>${data.messages[0].message}</p><p class="small"><a href="${threadLink(data.messages[0])}">${threadName(data.messages[0])}</a></p></section>` : ""}</div>`;
+
+	/** Fusion: the most urgent job, tiles to jump between kinds, then every order on its own lane. */
+	async function fusionHome(data) {
+		const page = await get("orders.list_orders", { view: "open" });
+		const tasks = data.tasks;
+		const kinds = [["quote", "To quote"], ["confirm", "To confirm"], ["ship", "To ship"], ["invoice", "To invoice"], ["document", "To renew"]];
+		const say = { quote: "Send your prices", confirm: "Confirm this order", ship: "Ship these goods", invoice: "Send your invoice", document: "Renew this document" };
+		const progress = Object.fromEntries([...page.rows, ...data.deliveries].map((row) => [row.name, row.progress]));
+		const urgent = (row) => (row.next_delivery ? String(row.next_delivery) : "9999");
+		const rows = [...page.rows].sort((a, b) => urgent(a).localeCompare(urgent(b))).slice(0, 7);
+		const todo = Object.fromEntries([...tasks].reverse().map((task) => [task.name, task]));
+		const others = tasks.filter((task) => ["quote", "document"].includes(task.kind));
+		let at = 0;
+		const card = () => {
+			const task = tasks[at];
+			return html`<div class="job"><p class="step-of">${at + 1} of ${tasks.length} waiting on you</p><h1>${say[task.kind]}</h1><p class="which"><strong>${task.name}</strong> ${task.detail}</p>
+				${task.due ? html`<p class="when">${due(task.due)}</p>` : ""}
+				<div class="actions"><a class="btn main" href="${jobLink(task)}">${VERBS[task.kind]} now</a>${tasks.length > 1 ? html`<button class="btn" type="button" id="later">Show the next one</button>` : ""}</div></div>
+				<div class="view">${progress[task.name] ? road(progress[task.name]) : html`<div class="disc" data-kind="${task.kind}">${icon(task.kind)}</div>`}</div>`;
+		};
+		const draw = () => {
+			$("#now").innerHTML = String(card());
+			for (const tile of $$("[data-jump]")) tile.setAttribute("aria-pressed", tile.dataset.jump === tasks[at].kind);
+			if ($("#later")) $("#later").addEventListener("click", () => { at = (at + 1) % tasks.length; draw(); $("#later").focus(); });
+		};
+		after(() => {
+			if (!tasks.length) return;
+			draw();
+			for (const tile of $$("[data-jump]")) tile.addEventListener("click", () => { at = tasks.findIndex((task) => task.kind === tile.dataset.jump); draw(); });
+		});
+		return html`<div class="hero" id="now" aria-live="polite">${tasks.length ? "" : html`<div class="job"><h1>You are all done</h1><p class="which">New requests and orders will show up here.</p></div>`}</div>
+			${boot.welcome ? html`<div class="note pre">${boot.welcome}</div>` : ""}
+			${tasks.length ? html`<div class="kinds" role="group" aria-label="Show the first job of a kind">${kinds.map(([kind, label]) => {
+				const count = tasks.filter((task) => task.kind === kind).length;
+				return html`<button type="button" data-jump="${kind}" data-kind="${kind}" aria-pressed="false" ${count ? "" : html`disabled`}>${icon(kind)}<strong>${count}</strong><span>${label}</span></button>`;
+			})}</div>` : ""}
+			${rows.length ? html`<section class="lanes"><div class="top"><h2>Your orders on the road</h2><a href="${path("orders")}">${page.rows.length > rows.length ? "See all" : "Open the list"}</a></div>
+				<div class="stages" aria-hidden="true"><span></span><div>${STAGES.map(([, label]) => html`<b>${label}</b>`)}</div><span></span></div>
+				${rows.map((row, i) => lane(row, i, todo[row.name]))}</section>` : ""}
+			${others.length ? html`<section><h2>Also waiting on you</h2><div class="chips">${others.map((task) => html`<a href="${jobLink(task)}" data-kind="${task.kind}">${icon(task.kind)}<span><strong>${task.title}</strong><small>${due(task.due)}</small></span></a>`)}</div></section>` : ""}
+			${facts3(data)}`;
+	}
+	function lane(row, i, task) {
+		// services skip shipping, so place the truck on the full set of columns
+		let at = 0;
+		let before = 0;
+		STAGES.forEach(([key], n) => {
+			const done = row.progress[key];
+			if (done === null) return;
+			if (done > 0) at = before + ((n - before) * done) / 100;
+			before = n;
+		});
+		const late = row.next_delivery && daysFromToday(row.next_delivery) < 0;
+		return html`<div class="line ${late ? "behind" : ""}" style="--at:${at / (STAGES.length - 1)};--n:${i}"><a href="${path("orders", row.name)}"><strong>${row.name}</strong><span>${items(row)}</span></a>
+			<div class="asphalt" role="img" aria-label="${inWords(row.progress)}"><i></i>${TRUCK}</div>
+			<div class="end">${row.next_delivery ? html`<small>${due(row.next_delivery)}</small>` : ""}${task ? html`<a class="btn" href="${jobLink(task)}" aria-label="${task.title}">${VERBS[task.kind]}</a>` : html`<span class="soft small">With the buyer</span>`}</div></div>`;
+	}
+
+	/** Fusion: the search box on every page finds waiting jobs, pages and orders while you type. */
+	let waiting = [];
+	function bindCommand() {
+		const box = $("#jump input");
+		const list = $("#found");
+		const places = [...NAV.map(([key, label]) => [key, label, path(key)]), ["orders", "Order board", `${path("orders")}?view=board`], ...(can.allow_statement ? [["payments", "Statement of account", `${path("payments")}?view=statement`]] : [])];
+		let picked = 0;
+		const find = (text) => {
+			const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+			const fits = (row) => words.every((word) => `${row.title} ${row.detail}`.toLowerCase().includes(word));
+			const jobs = waiting.map((task) => ({ picture: task.kind, title: task.title, detail: task.detail, due: task.due, link: jobLink(task), verb: VERBS[task.kind] })).filter(fits);
+			if (!words.length) return jobs.slice(0, 5);
+			return [...jobs.slice(0, 5), ...places.map(([picture, title, link]) => ({ picture, title, detail: "", link, verb: "Open" })).filter(fits).slice(0, 4),
+				{ picture: "search", title: `Search all orders for “${text}”`, detail: "", link: `${path("orders")}?view=all&search=${encodeURIComponent(text)}`, verb: "Search" }];
+		};
+		const show = () => {
+			const rows = find(box.value.trim());
+			picked = Math.min(picked, Math.max(rows.length - 1, 0));
+			list.innerHTML = toMarkup(rows.map((row, i) => html`<li role="option" id="found-${i}" aria-selected="${i === picked}"><a tabindex="-1" href="${row.link}" data-kind="${row.picture}">${icon(row.picture)}<span><strong>${row.title}</strong>${row.detail ? html`<small>${row.detail}</small>` : ""}</span><em>${row.due ? due(row.due) : ""}</em><b>${row.verb}</b></a></li>`));
+			list.hidden = !rows.length;
+			box.setAttribute("aria-expanded", !list.hidden);
+			if (rows.length) box.setAttribute("aria-activedescendant", `found-${picked}`);
+			else box.removeAttribute("aria-activedescendant");
+		};
+		const close = () => { list.hidden = true; box.setAttribute("aria-expanded", false); box.removeAttribute("aria-activedescendant"); };
+		box.addEventListener("focus", () => { picked = 0; show(); });
+		box.addEventListener("input", () => { picked = 0; show(); });
+		box.addEventListener("blur", () => setTimeout(close, 150));
+		box.addEventListener("keydown", (event) => {
+			const count = $$("li", list).length;
+			if (event.key === "Escape") { box.value = ""; close(); box.blur(); }
+			if (!count || !["ArrowDown", "ArrowUp"].includes(event.key)) return;
+			event.preventDefault();
+			picked = (picked + (event.key === "ArrowDown" ? 1 : count - 1)) % count;
+			show();
+		});
+		list.addEventListener("mousedown", (event) => event.preventDefault()); // keeps the list open until the click lands
+		list.addEventListener("click", () => { box.value = ""; box.blur(); close(); });
+		$("#jump").addEventListener("submit", (event) => {
+			event.preventDefault();
+			const link = $(`#found-${picked} a`);
+			if (!link || list.hidden) return;
+			location.hash = link.getAttribute("href");
+			box.value = "";
+			box.blur();
+			close();
+		});
+		document.addEventListener("keydown", (event) => {
+			if (event.key !== "/" || event.ctrlKey || event.metaKey || event.target.closest("input, textarea, select, dialog")) return;
+			event.preventDefault();
+			box.focus();
+		});
+	}
 
 	const taskFilters = (tasks) => html`<div class="kinds" role="group" aria-label="Show only">${[
 		["quote", "To quote"], ["confirm", "To confirm"], ["ship", "To ship"], ["invoice", "To invoice"], ["document", "To renew"],
@@ -535,6 +699,15 @@
 				form.addEventListener("input", total);
 				total();
 				bindQuoteSheet(name, data.items, currency, total);
+				bindPaper(form, (values, boxes) => {
+					const priced = boxes.filter((row) => row.rate > 0);
+					return html`<div class="bill"><div class="from"><strong>${supplierName()}</strong><span>Quotation</span></div>
+						<div class="big one"><div><span>Total before tax</span><strong>${money(priced.reduce((sum, row) => sum + row.qty * row.rate, 0), currency)}</strong></div></div>
+						<div class="meterline"><span class="meter"><i style="width:${(100 * priced.length) / boxes.length}%"></i></span>${priced.length} of ${plural(boxes.length, "item")} priced</div>
+						<ul>${data.items.map((row, i) => boxes[i].rate > 0 ? html`<li><span>${row.item_name}<small>${number(boxes[i].qty)} x ${money(boxes[i].rate, currency)}${boxes[i].lead_time_days ? `, ${plural(Number(boxes[i].lead_time_days), "day")}` : ""}</small></span><strong>${money(boxes[i].qty * boxes[i].rate, currency)}</strong></li>` : "")}</ul>
+						${line("For", data.company)}${line("Valid until", date(values.valid_till))}${line("Your number", values.quotation_number)}</div>
+						<p class="soft small">This is what the buyer compares with other offers.</p>`;
+				});
 				onSubmit(form, async (values, _, file) => {
 					const result = await post("rfq.save_quotation", { data: { ...values, rfq: name, items: itemRows() } }, file);
 					await done(`${quote ? "Quotation updated" : "Quotation sent"}: ${money(result.grand_total, result.currency)}`);
@@ -564,13 +737,13 @@
 			${data.message ? html`<section><h2>Message from the buyer</h2><p class="pre">${data.message}</p></section>` : ""}
 			${data.files.length ? html`<section><h2>Files from the buyer</h2>${files(data.files)}</section>` : ""}
 			<section><h2>${editable ? "Your quotation" : "Items"}</h2>
-			${editable ? html`<form id="quote"><div class="bar"><p class="soft">Leave the rate empty for items you do not supply.</p>
+			${editable ? withPaper(html`<form id="quote"><div class="bar"><p class="soft">Leave the rate empty for items you do not supply.</p>
 				<div class="actions"><button class="btn" type="button" id="sheet-out">Download sheet for Excel</button><button class="btn" type="button" id="sheet-in">Fill from sheet</button><input type="file" id="sheet-file" accept=".csv,text/csv" hidden></div></div>${table}
 				<div class="fields" style="margin-top:28px">${input("valid_till", "Prices valid until", { type: "date", required: true, min: boot.today, value: quote ? quote.valid_till : nextMonth })}
 				${input("quotation_number", "Your quotation number", { value: quote ? quote.quotation_number : "" })}
 				${textarea("terms", "Notes and terms", { value: quote ? quote.terms : "", hint: "Payment, delivery or warranty terms the buyer should know" })}
 				${upload("Attach your quotation", false)}</div>
-				${quote ? files(quote.files) : ""}<p class="error" role="alert"></p><button class="btn main">${quote ? "Update quotation" : "Send quotation"}</button></form>` : table}</section>
+				${quote ? files(quote.files) : ""}<p class="error" role="alert"></p><button class="btn main">${quote ? "Update quotation" : "Send quotation"}</button></form>`) : table}</section>
 			${data.terms ? html`<section><h2>Buyer's terms</h2><p class="pre soft">${data.terms}</p></section>` : ""}
 			${messages("Request for Quotation", name, chat)}`;
 	}
@@ -664,25 +837,59 @@
 		}));
 	}
 
+	const supplierName = () => boot.suppliers.find((row) => row.name === supplier).supplier_name;
+	const orderTabs = (view) => tabs(view, [...(express ? [["board", "Board"]] : []), ["open", "Open"], ["done", "Completed"], ["all", "All"]], "orders");
+
+	/** Express design: open orders in columns, by what has to happen next. */
+	async function orderBoard() {
+		const rows = [];
+		let page = { more: true };
+		while (page.more && rows.length < 100) {
+			page = await get("orders.list_orders", { view: "open", start: rows.length });
+			rows.push(...page.rows);
+		}
+		const place = (row) => row.status === "On Hold" || row.supplier_response === "Change Requested" ? "buyer"
+			: row.needs_confirmation || row.supplier_response === "Change Declined" ? "confirm" : row.can_ship ? "ship" : row.can_invoice ? "invoice"
+			: row.progress.shipped > row.progress.received ? "road" : "buyer";
+		const columns = [["confirm", "To confirm", "confirm"], ["ship", "To ship", "ship"], ["road", "On the way", "shipments"], ["invoice", "To invoice", "invoice"], ["buyer", "With the buyer", "paid"]];
+		return html`<div class="head"><h1>Orders</h1></div><div class="bar">${orderTabs("board")}</div>
+			<div class="board">${columns.map(([key, label, picture]) => {
+				const cards = rows.filter((row) => place(row) === key);
+				return html`<div class="column"><h2>${icon(picture)}${label}<span>${cards.length}</span></h2>${cards.map((row) => html`<a class="ticket" href="${path("orders", row.name)}">
+					<span class="top"><strong>${row.name}</strong>${row.next_delivery ? html`<em>${due(row.next_delivery)}</em>` : ""}</span><span class="what">${items(row)}</span>${track(row.progress)}<span class="worth">${money(row.grand_total, row.currency)}</span></a>`)}
+					${cards.length ? "" : html`<p class="soft small">No orders</p>`}</div>`;
+			})}</div>${page.more ? html`<p class="soft">Showing the latest 100 open orders. Use the Open tab for the rest.</p>` : ""}`;
+	}
+
+	const stepper = (box) => (express ? html`<span class="stepper"><button type="button" data-step="-1" aria-label="One less">−</button>${box}<button type="button" data-step="1" aria-label="One more">+</button></span>` : box);
+
 	const quantityTable = (rows, available, label) => html`<table class="stack" style="margin-bottom:28px"><thead><tr><th>Item</th><th class="num">Ordered</th><th class="num">${label}</th><th class="num">Quantity</th></tr></thead><tbody>
 		${rows.map((row) => html`<tr data-item="${row.name}"><td><strong>${row.item_name}</strong>${codes(row)}</td><td data-label="Ordered" class="num">${number(row.qty)} ${row.uom}</td>
-			<td data-label="${label}" class="num">${number(row[available])}</td><td data-label="Quantity" class="num"><input type="number" inputmode="decimal" min="0" step="any" max="${row[available]}" data-field="qty" value="${row[available]}" aria-label="Quantity of ${row.item_name}"></td></tr>`)}</tbody></table>`;
+			<td data-label="${label}" class="num">${number(row[available])}</td><td data-label="Quantity" class="num">${stepper(html`<input type="number" inputmode="decimal" min="0" step="any" max="${row[available]}" data-field="qty" value="${row[available]}" aria-label="Quantity of ${row.item_name}">`)}</td></tr>`)}</tbody></table>`;
 
 	async function shipPage(name) {
 		const data = await get("orders.get_order", { name });
 		const rows = data.items.filter((row) => row.to_ship > 0);
 		const back = html`<a class="back" href="${path("orders", name)}">Back to ${name}</a>`;
-		if (!rows.length || !data.can_ship) return html`${back}<h1>Ship goods</h1>${empty("Nothing left to ship", "Everything on this order is received or on its way.")}`;
-		after(() => onSubmit($("#ship"), async (values, _, file) => {
-			await post("orders.create_shipment", { data: { ...values, order: name, items: itemRows() } }, file);
-			await done("Shipment notice sent", path("orders", name));
-		}));
+		if (!rows.length || !data.can_ship) return html`${back}<h1>Ship goods</h1>${(data.progress && data.progress.shipped === null) ? empty("Nothing to ship on this order", "It is for services, so there are no goods to send. When the work is done, send your invoice from the order page.") : empty("Nothing left to ship", "Everything on this order is received or on its way.")}`;
+		after(() => {
+			onSubmit($("#ship"), async (values, _, file) => {
+				await post("orders.create_shipment", { data: { ...values, order: name, items: itemRows() } }, file);
+				await done("Shipment notice sent", path("orders", name));
+			});
+			bindPaper($("#ship"), (values, boxes) => html`<div class="notice"><div class="band">${TRUCK}<span>Shipment notice</span></div>
+				<div class="to"><span>Deliver to</span><strong>${data.company}</strong><p class="pre">${data.ship_to}</p></div>
+				<div class="big"><div><span>Leaves</span><strong>${date(values.dispatch_date) || "Pick a date"}</strong></div><div><span>Arrives</span><strong>${date(values.expected_arrival) || "Pick a date"}</strong></div></div>
+				<ul>${rows.map((row, i) => boxes[i].qty > 0 ? html`<li><span>${row.item_name}</span><strong>${number(boxes[i].qty)} ${row.uom}</strong></li>` : "")}</ul>
+				${line("Order", name)}${line("Transporter", values.transporter)}${line("Tracking / LR no.", values.tracking_no)}${line("Vehicle", values.vehicle_no)}${line("Packages", values.packages)}</div>
+				<p class="soft small">This is what the buyer's store will see.</p>`);
+		});
 		return html`${back}<div class="head"><div><h1>Ship goods for ${name}</h1><p class="lead">The buyer is told what is coming and when, so the warehouse is ready to receive it.</p></div></div>
-			<form id="ship">${quantityTable(rows, "to_ship", "Left to ship")}
-			<div class="fields">${input("dispatch_date", "Dispatch date", { type: "date", required: true, value: boot.today })}${input("expected_arrival", "Expected arrival", { type: "date", required: true, min: boot.today })}
-			${input("supplier_delivery_note", "Delivery challan / note no.")}${input("transporter", "Transporter")}${input("tracking_no", "Tracking / LR no.")}${input("vehicle_no", "Vehicle no.")}${input("eway_bill_no", "E-way bill no.")}${input("packages", "Number of packages", { type: "number", min: "0" })}
-			${textarea("remarks", "Remarks")}${upload("Challan or packing list", false)}</div>
-			<p class="error" role="alert"></p><button class="btn main">Send shipment notice</button></form>`;
+			${withPaper(html`<form id="ship">${step(1, "What is leaving")}${quantityTable(rows, "to_ship", "Left to ship")}
+			<div class="fields">${step(2, "When")}${input("dispatch_date", "Dispatch date", { type: "date", required: true, value: boot.today })}${input("expected_arrival", "Expected arrival", { type: "date", required: true, min: boot.today })}
+			${step(3, "How it travels")}${input("supplier_delivery_note", "Delivery challan / note no.")}${input("transporter", "Transporter")}${input("tracking_no", "Tracking / LR no.")}${input("vehicle_no", "Vehicle no.")}${input("eway_bill_no", "E-way bill no.")}${input("packages", "Number of packages", { type: "number", min: "0" })}
+			${step(4, "Papers and remarks")}${textarea("remarks", "Remarks")}${upload("Challan or packing list", false)}</div>
+			<p class="error" role="alert"></p><button class="btn main">Send shipment notice</button></form>`)}`;
 	}
 
 	// ---------- invoice ----------
@@ -700,17 +907,26 @@
 			};
 			form.addEventListener("input", total);
 			total();
+			bindPaper(form, (values, boxes) => {
+				const net = boxes.reduce((sum, row) => sum + row.qty * rates[row.name], 0);
+				return html`<div class="bill"><div class="from"><strong>${supplierName()}</strong><span>Invoice</span></div>
+					<div class="big"><div><span>Number</span><strong>${values.bill_no || "Not filled in"}</strong></div><div><span>Date</span><strong>${date(values.bill_date)}</strong></div></div>
+					${line("Bill to", data.company)}${line("Order", name)}
+					<ul>${rows.map((row, i) => boxes[i].qty > 0 ? html`<li><span>${row.item_name}<small>${number(boxes[i].qty)} x ${money(row.rate, data.currency)}</small></span><strong>${money(boxes[i].qty * row.rate, data.currency)}</strong></li>` : "")}</ul>
+					<div class="sumline"><span>Before tax</span><strong>${money(net, data.currency)}</strong></div>${values.invoice_total ? html`<div class="sumline"><span>Your total with tax</span><strong>${money(values.invoice_total, data.currency)}</strong></div>` : ""}</div>
+					<p class="soft small">A preview only. The buyer receives the file you attach.</p>`;
+			});
 			onSubmit(form, async (values, _, file) => {
 				const result = await post("billing.submit_invoice", { data: { ...values, order: name, items: itemRows() } }, file);
 				await done(result.total_matches ? "Invoice submitted" : `Invoice submitted. The order comes to ${money(result.grand_total, result.currency)}, so the buyer will check the difference.`, path("invoices", result.name));
 			});
 		});
 		return html`${back}<div class="head"><div><h1>Submit invoice for ${name}</h1><p class="lead">Rates come from the order. If your rate is different, message the buyer before you invoice.</p></div></div>
-			<form id="invoice">${quantityTable(rows, "to_invoice", "Can be invoiced")}
-			<p style="margin:-12px 0 28px">Before tax: <strong id="net"></strong></p>
-			<div class="fields">${input("bill_no", "Invoice number", { required: true })}${input("bill_date", "Invoice date", { type: "date", required: true, value: boot.today, max: boot.today })}
+			${withPaper(html`<form id="invoice">${step(1, "What you are billing")}${quantityTable(rows, "to_invoice", "Can be invoiced")}
+			<p style="margin:-12px 0 28px" ${express ? html`hidden` : ""}>Before tax: <strong id="net"></strong></p>
+			<div class="fields">${step(2, "Your invoice")}${input("bill_no", "Invoice number", { required: true })}${input("bill_date", "Invoice date", { type: "date", required: true, value: boot.today, max: boot.today })}
 			${input("invoice_total", `Invoice total with tax (${data.currency})`, { type: "number", min: "0", hint: "We compare it with the order and flag any difference" })}${upload("Invoice file", Boolean(can.invoice_attachment_required))}</div>
-			<p class="error" role="alert"></p><button class="btn main">Submit invoice</button></form>`;
+			<p class="error" role="alert"></p><button class="btn main">Submit invoice</button></form>`)}`;
 	}
 
 	async function invoicePage(name) {
@@ -849,6 +1065,20 @@
 			${messages("Purchase Receipt", name, chat)}`;
 	}
 
+	function performanceCharts({ months, orders, delivery, quality, quotes }) {
+		const ring = (title, percent, text) => html`<section class="ring"><div class="dial" style="--p:${percent ?? 0}"><strong>${percent === null ? "None" : `${percent}%`}</strong></div><div><h2>${title}</h2><p class="soft small">${text}</p></div></section>`;
+		const totals = Object.entries(orders).map(([code, row]) => [code, Object.values(row).reduce((a, b) => a + b, 0)]).sort((a, b) => b[1] - a[1]);
+		const code = totals.length ? totals[0][0] : null;
+		const top = code ? Math.max(...Object.values(orders[code]), 1) : 1;
+		const short = (value) => new Intl.NumberFormat(locale(code), { notation: "compact", maximumFractionDigits: 1 }).format(value);
+		return html`<div class="rings">${ring("On-time delivery", delivery.percent, `${plural(delivery.total, "item")} received`)}${ring("Accepted in full", quality.percent, "no rejection or return")}
+			${ring("Quotes won", quotes.sent ? Math.round((100 * quotes.won) / quotes.sent) : null, `${quotes.won} of ${quotes.sent} became orders`)}</div>
+			${code ? html`<section><h2>Order value before tax (${code})</h2><div class="columns" aria-hidden="true">${months.map((month) => {
+				const value = orders[code][month] || 0;
+				return html`<div title="${value ? money(value, code) : "No orders"}"><span>${value ? short(value) : ""}</span><i style="height:${(170 * value) / top}px"></i><em>${MONTHS[Number(month.slice(5)) - 1]}</em></div>`;
+			})}</div></section>` : ""}`;
+	}
+
 	Object.assign(pages, {
 		async receipts(name) {
 			if (name) return receiptPage(name);
@@ -874,7 +1104,7 @@
 			const rows = await get("account.list_threads");
 			return html`<div class="head"><div><h1>Messages</h1><p class="lead">To write about an order, request, receipt or invoice, open it and use the box at the bottom.</p></div><a class="btn main" href="${path("messages", "general")}">Ask a general question</a></div>
 				${rows.length ? html`<ul class="threads">${rows.map((row) => html`<li class="${row.unread ? "unread" : ""}"><a href="${threadLink(row)}"><span class="topic">${threadName(row)} ${row.unread ? html`<span class="count">${row.unread} new</span>` : ""}</span>
-					<span class="text">${row.sent_by === "Supplier" ? "You: " : ""}${row.message}</span><span class="soft small">${row.sender_name}, ${date(row.creation)}</span></a></li>`)}</ul>` : empty("No messages yet", "Conversations with your buyer are collected here.")}`;
+					${express ? html`<span class="face" aria-hidden="true">${(row.sender_name || "?").split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase()}</span>` : ""}<span class="text">${row.sent_by === "Supplier" ? "You: " : ""}${row.message}</span><span class="soft small">${row.sender_name}, ${date(row.creation)}</span></a></li>`)}</ul>` : empty("No messages yet", "Conversations with your buyer are collected here.")}`;
 		},
 
 		async items() {
@@ -898,7 +1128,10 @@
 			});
 			const ask_price = can.allow_price_requests && data.price_currency;
 			return html`<div class="head"><div><h1>Items and prices</h1><p class="lead">What you supply, with the agreed price and the price on your last order.</p></div></div>
-				${data.items.length ? html`<section><table class="stack"><thead><tr><th>Item</th><th class="num">Agreed price</th><th class="num">Last order price</th><th class="num">Ordered in 12 months</th><th></th></tr></thead><tbody>
+				${express && data.items.length ? html`<div class="cards">${data.items.map((row, i) => html`<article class="card"><div class="top"><span class="mono" aria-hidden="true">${row.item_name.slice(0, 2)}</span>${row.pending ? tag("Pending Review") : ""}</div>
+					<h2>${row.item_name}</h2>${codes({ ...row, supplier_part_no: row.part_no })}<p class="price">${row.agreed_rate || row.last_rate ? money(row.agreed_rate || row.last_rate, row.agreed_rate ? row.agreed_currency : row.currency) : "No price yet"}</p>
+					<p class="soft small">${row.agreed_rate ? `Agreed price per ${row.agreed_uom}` : row.last_rate ? `Last order, ${date(row.last_date)}` : ""}</p><p class="small">${number(row.year_qty)} ${row.stock_uom} ordered in 12 months</p>
+					${!row.pending && ask_price ? html`<button class="btn" data-price="${i}" aria-label="Ask for a new price for ${row.item_name}">Ask for new price</button>` : ""}</article>`)}</div>` : data.items.length ? html`<section><table class="stack"><thead><tr><th>Item</th><th class="num">Agreed price</th><th class="num">Last order price</th><th class="num">Ordered in 12 months</th><th></th></tr></thead><tbody>
 				${data.items.map((row, i) => html`<tr><td><strong>${row.item_name}</strong>${codes({ ...row, supplier_part_no: row.part_no })}</td>
 					<td data-label="Agreed price" class="num">${row.agreed_rate ? html`<span>${money(row.agreed_rate, row.agreed_currency)}<span class="soft small"> per ${row.agreed_uom}</span></span>` : html`<span class="soft">None</span>`}</td>
 					<td data-label="Last order price" class="num">${row.last_rate ? html`<div>${money(row.last_rate, row.currency)}<div class="soft">${date(row.last_date)}</div></div>` : ""}</td>
@@ -937,7 +1170,8 @@
 			const figure = (title, value, text) => html`<div><h2>${title}</h2><p class="sum">${value}</p><p class="soft small">${text}</p></div>`;
 			const { delivery, quality, quotes } = data;
 			return html`<div class="head"><div><h1>Performance</h1><p class="lead">Your last 12 months, worked out from the buyer's own records.</p></div></div>
-				<section class="figures">${figure("On-time delivery", delivery.percent === null ? "No data" : `${delivery.percent}%`, `${plural(delivery.total, "item")} received`)}
+				${express ? performanceCharts(data, label, share) : ""}
+				<section class="figures" ${express ? html`hidden` : ""}>${figure("On-time delivery", delivery.percent === null ? "No data" : `${delivery.percent}%`, `${plural(delivery.total, "item")} received`)}
 				${figure("Accepted in full", quality.percent === null ? "No data" : `${quality.percent}%`, "no rejection or return")}
 				${figure("Quotes that became orders", quotes.sent ? `${quotes.won} of ${quotes.sent}` : "No data", "quotations the buyer evaluated")}</section>
 				<section><h2>Month by month</h2><table class="stack"><thead><tr><th>Month</th>${currencies.map((c) => html`<th>Orders before tax (${c})</th>`)}<th>On time</th><th>Accepted in full</th></tr></thead><tbody>
@@ -1035,6 +1269,7 @@
 	const query = () => Object.fromEntries(new URLSearchParams(location.hash.split("?")[1] || ""));
 
 	function setCounts({ tasks, unread }) {
+		waiting = tasks;
 		counts = { messages: unread };
 		const place = { quote: "rfqs", confirm: "orders", ship: "orders", invoice: "orders", document: "documents" };
 		for (const task of tasks) counts[place[task.kind]] = (counts[place[task.kind]] || 0) + 1;
@@ -1045,7 +1280,7 @@
 
 	function drawNav() {
 		const { page } = route();
-		$("nav").innerHTML = NAV.map(([key, label, gap]) => html`<a href="${path(key)}" ${gap ? html`class="gap"` : ""} ${key === page ? html`aria-current="page"` : ""}>${icon(key)}<span class="label">${label}</span>
+		$("nav").innerHTML = NAV.map(([key, label, gap]) => html`<a href="${path(key)}" ${express ? html`title="${label}"` : ""} ${gap ? html`class="gap"` : ""} ${key === page ? html`aria-current="page"` : ""}>${icon(key)}<span class="label">${label}</span>
 			${key !== "home" && counts[key] ? html`<span class="count" aria-label="${counts[key]} ${key === "messages" ? "unread" : "waiting"}">${counts[key]}</span>` : ""}</a>`).join("");
 		for (const link of $$(".dock [data-key]")) {
 			const { key } = link.dataset;
@@ -1055,18 +1290,67 @@
 		}
 	}
 
+	const drawn = (paths) => new Markup(`<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${paths}</svg>`);
+	const LINES = {
+		key: drawn('<rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>'),
+		out: drawn('<path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3M16 17l5-5-5-5M21 12H9"/>'),
+		side: drawn('<path d="m14 7-5 5 5 5"/>'),
+		down: drawn('<path d="m7 10 5 5 5-5"/>'),
+	};
+	/** Fusion: the profile picture opens a menu with the supplier, the password and signing out. */
+	const accountMenu = (name, initials) => html`<div class="me"><button id="me" type="button" aria-expanded="false" aria-controls="account"><span class="face" aria-hidden="true">${initials}</span>
+			<span class="names"><strong data-supplier-name>${name}</strong><span class="soft small">${boot.user}</span></span>${LINES.down}</button>
+		<div id="account" hidden><div class="top"><span class="face" aria-hidden="true">${initials}</span><div><strong>${boot.user}</strong><span class="soft small" data-supplier-name>${name}</span></div></div>
+			${boot.suppliers.length > 1 ? html`<label for="switch">Supplier</label><select id="switch">${supplierOptions()}</select>` : ""}
+			<a href="/update-password">${LINES.key}Change password</a><a href="/login" data-sign-out>${LINES.out}Sign out</a></div></div>`;
+	function bindAccount() {
+		const button = $("#me");
+		const menu = $("#account");
+		const show = (open) => { menu.hidden = !open; button.setAttribute("aria-expanded", open); };
+		button.addEventListener("click", () => show(menu.hidden));
+		if ($("#switch")) $("#switch").addEventListener("change", () => show(false));
+		document.addEventListener("click", (event) => { if (!event.target.closest(".me")) show(false); });
+		document.addEventListener("keydown", (event) => {
+			if (event.key !== "Escape" || menu.hidden) return;
+			show(false);
+			button.focus();
+		});
+	}
+	/** Fusion: the side menu folds down to icons, and stays that way on the next visit. */
+	function bindFold() {
+		const root = document.documentElement;
+		const button = $("#fold");
+		const show = (folded) => {
+			root.dataset.side = folded ? "folded" : "open";
+			button.setAttribute("aria-expanded", !folded);
+			button.setAttribute("aria-label", folded ? "Open the side menu" : "Fold the side menu");
+			button.title = button.getAttribute("aria-label");
+		};
+		let folded = false;
+		try { folded = localStorage.getItem("supplier-portal-side") === "folded"; } catch { /* storage blocked */ }
+		show(folded);
+		button.addEventListener("click", () => {
+			folded = !folded;
+			show(folded);
+			try { localStorage.setItem("supplier-portal-side", folded ? "folded" : "open"); } catch { /* storage blocked */ }
+		});
+	}
+
 	/** Modern design: side menu, a bar with search and account, and tabs at the bottom on phones. */
 	function modernFrame(name) {
 		const initials = boot.user.split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase();
 		return html`<div class="frame">
 			<div class="rail" id="rail"><a class="brand" href="${path("home")}">${boot.logo ? html`<img src="${boot.logo}" alt="${boot.title}">` : boot.title}</a>
 				<nav aria-label="Main"></nav>
-				<div class="who"><a href="/update-password">Change password</a><a href="/?cmd=web_logout">Sign out</a></div></div>
+				${fusion ? html`<button id="fold" type="button" aria-controls="rail">${LINES.side}</button>`
+					: html`<div class="who"><a href="/update-password">Change password</a><a href="/login" data-sign-out>Sign out</a></div>`}</div>
 			<div class="page"><header class="tools">
-				<form id="jump" role="search">${icon("search")}<input name="search" type="search" placeholder="Find an order number" aria-label="Find an order number"></form>
+				${fusion
+					? html`<form id="jump" role="search">${icon("search")}<input name="search" type="search" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="found" aria-autocomplete="list" placeholder="What do you want to do?" aria-label="What do you want to do? Type a job, an item or an order number"><kbd aria-hidden="true">/</kbd><ul id="found" role="listbox" aria-label="Matches" hidden></ul></form>`
+					: html`<form id="jump" role="search">${icon("search")}<input name="search" type="search" placeholder="Find an order number" aria-label="Find an order number"></form>`}
 				<button class="round" id="mode" type="button"></button>
-				<div class="me"><span class="face" aria-hidden="true">${initials}</span><div>${boot.suppliers.length > 1
-					? html`<select id="switch" aria-label="Supplier">${supplierOptions()}</select>` : html`<strong>${name}</strong>`}<span class="soft small">${boot.user}</span></div></div></header>
+				${fusion ? accountMenu(name, initials) : html`<div class="me"><span class="face" aria-hidden="true">${initials}</span><div>${boot.suppliers.length > 1
+					? html`<select id="switch" aria-label="Supplier">${supplierOptions()}</select>` : html`<strong>${name}</strong>`}<span class="soft small">${boot.user}</span></div></div>`}</header>
 				<main tabindex="-1"></main></div>
 			<div class="dock">${[["home", "Home"], ["orders", "Orders"], ["invoices", "Invoices"], ["messages", "Messages"]].map(
 				([key, label]) => html`<a href="${path(key)}" data-key="${key}">${icon(key)}<span>${label}</span><i></i></a>`)}
@@ -1090,6 +1374,15 @@
 			try { localStorage.setItem("supplier-portal-mode", root.dataset.mode); } catch { /* storage blocked */ }
 			show();
 		});
+		if (fusion) {
+			const narrow = matchMedia("(max-width: 760px)");
+			const hint = () => { $("#jump input").placeholder = narrow.matches ? "Search" : "What do you want to do?"; };
+			narrow.addEventListener("change", hint);
+			hint();
+			bindFold();
+			bindAccount();
+			return bindCommand();
+		}
 		$("#jump").addEventListener("submit", (event) => {
 			event.preventDefault();
 			const text = new FormData(event.target).get("search").trim();
@@ -1105,19 +1398,23 @@
 			<div class="rail" id="rail"><div class="brand">${boot.title}</div><nav aria-label="Main"></nav>
 				<div class="who">${boot.suppliers.length > 1
 					? html`<select id="switch" aria-label="Supplier">${supplierOptions()}</select>`
-					: html`<strong>${name}</strong>`}${boot.user}<br><a href="/update-password">Change password</a><br><a href="/?cmd=web_logout">Sign out</a></div></div>
+					: html`<strong>${name}</strong>`}${boot.user}<br><a href="/update-password">Change password</a><br><a href="/login" data-sign-out>Sign out</a></div></div>
 			<main tabindex="-1"></main></div><div id="toast" role="status"></div>`;
 		if (modern) bindModernFrame();
 		$("#menu").addEventListener("click", () => toggleMenu());
 		const select = $("#switch");
 		if (select) select.addEventListener("change", () => {
 			supplier = select.value;
+			showSupplier();
 			try { localStorage.setItem("supplier-portal", supplier); } catch { /* storage blocked */ }
 			counts = {};
 			if (route().page === "home") render();
 			else location.hash = path("home");
 		});
 	}
+	const showSupplier = () => {
+		for (const place of $$("[data-supplier-name]")) place.textContent = boot.suppliers.find((row) => row.name === supplier).supplier_name;
+	};
 	const toggleMenu = (open = !$("#rail").classList.contains("open")) => {
 		$("#rail").classList.toggle("open", open);
 		$("#menu").setAttribute("aria-expanded", open);
@@ -1144,9 +1441,23 @@
 		afterRender.forEach((callback) => callback());
 	}
 
+	// ERPNext 16 signs out only through a POST request, so a plain link is not enough
+	document.addEventListener("click", async (event) => {
+		const link = event.target.closest("[data-sign-out]");
+		if (!link) return;
+		event.preventDefault();
+		try {
+			const response = await fetch("/api/method/logout", { method: "POST", headers: { Accept: "application/json", "X-Frappe-CSRF-Token": boot.csrf_token } });
+			if (!response.ok) throw new Error();
+			location.href = "/login";
+		} catch {
+			link.textContent = "Could not sign out. Try again";
+		}
+	});
+
 	if (!boot.suppliers.length) {
 		app.innerHTML = html`<main><h1>Your login is not linked to a supplier</h1><p class="lead">You are signed in as ${boot.user}. Ask your buyer to add you under Portal Users on your supplier record, then reload this page.</p>
-			<p style="margin-top:20px"><a class="btn" href="/?cmd=web_logout">Sign out</a></p></main>`;
+			<p style="margin-top:20px"><a class="btn" href="/login" data-sign-out>Sign out</a></p></main>`;
 		return;
 	}
 
@@ -1157,6 +1468,7 @@
 		supplier = wanted;
 		try { localStorage.setItem("supplier-portal", supplier); } catch { /* storage blocked */ }
 		if ($("#switch")) $("#switch").value = supplier;
+		showSupplier();
 		counts = {};
 	}
 
@@ -1177,6 +1489,22 @@
 	});
 	app.addEventListener("input", (event) => {
 		if (event.target.closest("form") && !event.target.closest("[role=search], #period")) dirty = true;
+	});
+	// Express design: plus and minus buttons, and the name of a chosen file
+	app.addEventListener("click", (event) => {
+		const button = event.target.closest("[data-step]");
+		if (!button) return;
+		const box = $("input", button.parentElement);
+		const value = Number(box.value || 0) + Number(button.dataset.step);
+		box.value = Math.min(Math.max(value, 0), box.max ? Number(box.max) : Infinity);
+		box.dispatchEvent(new Event("input", { bubbles: true }));
+	});
+	app.addEventListener("change", (event) => {
+		const drop = event.target.closest(".drop");
+		if (!drop) return;
+		const file = event.target.files[0];
+		drop.classList.toggle("has", Boolean(file));
+		$("strong", drop).textContent = file ? file.name : "Drop a file here or choose one";
 	});
 	// downloads: show progress and a readable message, instead of opening an error page
 	app.addEventListener("click", async (event) => {
