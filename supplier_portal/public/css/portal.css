@@ -143,6 +143,32 @@ section { margin-bottom: 44px; }
 .tag.bad { background: var(--red-tint); color: var(--red); }
 .late { color: var(--red); font-weight: 600; }
 
+/* WhatsApp alerts */
+.wa { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; } .wa > div:not(.actions) { flex: 1 1 300px; } .wa h2 { margin-bottom: 4px; } .wa > .icon { width: 26px; height: 26px; }
+
+/* when will I get paid */
+.paysteps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 14px 0 0; padding: 0; list-style: none; }
+.paysteps li { position: relative; padding-right: 14px; color: var(--soft); }
+.paysteps li::before { content: ""; position: absolute; top: 16px; left: 34px; right: 0; height: 3px; background: var(--line); }
+.paysteps li:last-child::before { display: none; }
+.paysteps li.finished::before { background: var(--brand, var(--green)); }
+.paysteps b { position: relative; display: grid; place-items: center; width: 34px; height: 34px; margin-bottom: 8px; border-radius: 50%; border: 2px solid var(--line); background: var(--panel, #fff); }
+.paysteps .icon { width: 16px; height: 16px; }
+.paysteps .finished b { border-color: transparent; background: var(--brand, var(--green)); color: var(--on-brand, #fff); }
+.paysteps .now b { border-color: var(--brand, var(--marigold)); color: var(--ink); }
+.paysteps strong, .paysteps span { display: block; } .paysteps strong { color: var(--ink); } .paysteps span { font-size: 14px; }
+.paynote { margin-top: 14px; }
+.next-pay { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.paygroup .top { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; }
+.pay-late .top strong, .pay-late li span { color: var(--red); }
+.paygroup ul { margin: 6px 0 0; padding: 0; list-style: none; }
+.paygroup li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 14px; padding: 10px 0; border-top: 1px solid var(--line); }
+.paygroup li a { font-weight: 600; overflow-wrap: anywhere; } .paygroup small { display: block; color: var(--soft); font-size: 13px; }
+@media (max-width: 760px) {
+	.paysteps { grid-template-columns: 1fr; gap: 14px; } .paysteps li { padding: 0 0 0 48px; min-height: 40px; } .paysteps b { position: absolute; left: 0; top: 0; margin: 0; }
+	.paysteps li::before { top: 34px; bottom: -14px; left: 16px; right: auto; width: 3px; height: auto; }
+}
+
 /* home */
 .home { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 0 56px; }
 .tasks { border-top: 2px solid var(--ink); margin-top: 24px; }

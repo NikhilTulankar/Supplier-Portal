@@ -78,8 +78,8 @@ dialog { background: rgb(255 255 255 / 0.94); }
 }
 
 :root { --solid: #fff;
-	--quote: #e3dcff; --confirm: #cfe7ff; --ship: #ffdccb; --invoice: #ffeeb0; --document: #cdf3e0; --on-hue: #14172b; }
-[data-kind="quote"] { --hue: var(--quote); } [data-kind="confirm"] { --hue: var(--confirm); } [data-kind="ship"] { --hue: var(--ship); } [data-kind="invoice"] { --hue: var(--invoice); } [data-kind="document"] { --hue: var(--document); }
+	--quote: #e3dcff; --confirm: #cfe7ff; --ship: #ffdccb; --service: #ffd9ec; --invoice: #ffeeb0; --document: #cdf3e0; --on-hue: #14172b; }
+[data-kind="quote"] { --hue: var(--quote); } [data-kind="confirm"] { --hue: var(--confirm); } [data-kind="ship"] { --hue: var(--ship); } [data-kind="service"] { --hue: var(--service); } [data-kind="invoice"] { --hue: var(--invoice); } [data-kind="document"] { --hue: var(--document); }
 
 /* one main button colour everywhere: the brand */
 .btn.main, a.btn.main, main form > .btn.main { background: var(--brand); border-color: var(--brand); color: var(--on-brand); border-radius: 16px; font-weight: 700; }
@@ -97,7 +97,7 @@ dialog { background: rgb(255 255 255 / 0.94); }
 #jump #found[hidden] { display: none; }
 #found a { grid-template-columns: 42px minmax(0, 1fr) auto 78px; padding: 9px 10px; border-radius: 18px; }
 #found a:hover { background: var(--tint); } #found [aria-selected="true"] a { background: var(--tint); }
-#found .icon { position: static; width: 42px; height: 42px; padding: 11px; border-radius: 13px; background: var(--hue, color-mix(in srgb, var(--ink) 7%, var(--solid))); color: var(--ink); } #found [data-kind="quote"] .icon, #found [data-kind="confirm"] .icon, #found [data-kind="ship"] .icon, #found [data-kind="invoice"] .icon, #found [data-kind="document"] .icon { color: var(--on-hue); }
+#found .icon { position: static; width: 42px; height: 42px; padding: 11px; border-radius: 13px; background: var(--hue, color-mix(in srgb, var(--ink) 7%, var(--solid))); color: var(--ink); } #found [data-kind="quote"] .icon, #found [data-kind="confirm"] .icon, #found [data-kind="ship"] .icon, #found [data-kind="service"] .icon, #found [data-kind="invoice"] .icon, #found [data-kind="document"] .icon { color: var(--on-hue); }
 #found em { font-size: 14px; } #found b { padding: 6px 0; font-size: 14px; background: color-mix(in srgb, var(--ink) 7%, var(--solid)); } #found [aria-selected="true"] b { background: var(--brand); color: var(--on-brand); }
 
 /* the most urgent job */
@@ -129,7 +129,7 @@ dialog { background: rgb(255 255 255 / 0.94); }
 :root[data-mode="dark"] {
 	--canvas: #0b0a1a; --panel: #17162c; --solid: #1a1932; --deep: #17162c; --deep-2: #28264a; --ink: #f1f5ff; --soft: #b7b6d3; --line: rgb(255 255 255 / 0.12); --field: rgb(255 255 255 / 0.32); --tint: rgb(255 255 255 / 0.06); --track: rgb(255 255 255 / 0.17);
 	--glass: rgb(30 28 58 / 0.62); --edge: rgb(255 255 255 / 0.11); --accent-tint: rgb(255 255 255 / 0.1); --red: #ff9a94; --red-tint: #40202a; --green: #6fe0b4; --green-tint: #12372f; --marigold-tint: #3b2e12; --amber-ink: #ffd487;
-	--quote: #38306b; --confirm: #1d3f66; --ship: #5a3029; --invoice: #4e4119; --document: #17493c; --on-hue: #fff; }
+	--quote: #38306b; --confirm: #1d3f66; --ship: #5a3029; --service: #58284a; --invoice: #4e4119; --document: #17493c; --on-hue: #fff; }
 [data-mode="dark"] body { background: #0b0a1a; }
 [data-mode="dark"] .rail { --panel: var(--glass); --ink: #f1f5ff; --soft: #c3c2dd; --tint: rgb(255 255 255 / 0.08); --accent-tint: rgb(255 255 255 / 0.13); --accent: #fff; }
 [data-mode="dark"] .rail nav a[aria-current] .icon { color: var(--brand-ink-dark); }
@@ -225,14 +225,14 @@ td .soft, .small, .tag, .field .hint, .paper .small { font-size: 12.5px; } .fiel
 .kinds { gap: 10px; margin-bottom: 14px; } .kinds button, .kinds button:disabled { padding: 11px 15px; border-radius: 16px; min-height: 0; } .kinds strong { font-size: 24px; } .kinds span { font-size: 13px; } .kinds .icon { width: 21px; height: 21px; }
 section, main > form, main > table, .threads, .month, .card, main > .desk > form, .column { border-radius: 18px; } section { padding: 16px 20px; margin-bottom: 14px; }
 .lanes { padding: 14px 20px 10px; --side: 190px; --end: 158px; } .lanes > .top { margin-bottom: 6px; } .stages b { font-size: 12.5px; }
-.line { min-height: 52px; } .line > a span { font-size: 12.5px; } .end small { font-size: 13px; } .asphalt { height: 28px; } .asphalt .truck { width: 54px; bottom: 3px; left: calc(44px + (100% - 88px) * var(--at) - 27px); } .asphalt i { width: calc(44px + (100% - 88px) * var(--at) + 20px); }
+.line { min-height: 52px; } .line > a span { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .end small { font-size: 13px; } .asphalt { height: 28px; } .asphalt .truck { width: 54px; bottom: 3px; left: calc(44px + (100% - 88px) * var(--at) - 27px); } .asphalt i { width: calc(44px + (100% - 88px) * var(--at) + 20px); }
 .chips { gap: 9px; } .chips a { padding: 8px 15px 8px 9px; gap: 10px; border-radius: 14px; } .chips .icon { width: 34px; height: 34px; padding: 9px; border-radius: 10px; } .chips small { font-size: 12.5px; } .strip { gap: 14px; } .strip section { margin-bottom: 14px; }
 .card { padding: 15px; } .card .top { min-height: 44px; } .card .top .icon, .mono { width: 36px; height: 36px; padding: 9px; border-radius: 11px; } .mono { padding: 0; font-size: 14px; } .cards { gap: 12px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); } .life { font-size: 13px; margin: 9px 0 3px; }
 .desk { grid-template-columns: minmax(0, 1fr) 310px; gap: 18px; } main > .desk > form { padding: 18px 22px; }
 .step span { width: 26px; height: 26px; font-size: 14px; border-radius: 8px; } .step { gap: 10px; }
 .stepper button { width: 34px; height: 34px; font-size: 17px; } .stepper input:not([type="file"]) { width: 60px; min-height: 34px; } .stepper { border-radius: 10px; }
 .drop { padding: 13px 15px; gap: 12px; border-radius: 13px; } .drop .icon { width: 36px; height: 36px; padding: 9px; border-radius: 10px; } .drop small { font-size: 12.5px; }
-.band { font-size: 15px; padding: 11px 17px; } .band .truck { width: 46px; } .to { padding: 11px 17px; } .to strong { font-size: 17px; } .to p { font-size: 13px; } .big > div { padding: 9px 17px; } .big strong { font-size: 14.5px; } .big.one strong { font-size: 24px; } .paper ul { padding: 8px 17px; } .paper li, .pair { font-size: 13.5px; } .pair { padding: 4px 17px; } .bill { padding: 18px 0 12px; } .from { padding: 0 17px 13px; } .from strong { font-size: 16px; } .from span { font-size: 14px; } .sumline { font-size: 14.5px; padding: 4px 17px; } .sumline strong { font-size: 16px; } .meterline { padding: 9px 17px 0; font-size: 13px; } .notice, .bill { border-radius: 16px; }
+.band { font-size: 15px; padding: 11px 17px; } .band .truck { width: 46px; } .band .icon { width: 22px; height: 22px; } .to { padding: 11px 17px; } .to strong { font-size: 17px; } .to p { font-size: 13px; } .big > div { padding: 9px 17px; } .big strong { font-size: 14.5px; } .big.one strong { font-size: 24px; } .paper ul { padding: 8px 17px; } .paper li, .pair { font-size: 13.5px; } .pair { padding: 4px 17px; } .bill { padding: 18px 0 12px; } .from { padding: 0 17px 13px; } .from strong { font-size: 16px; } .from span { font-size: 14px; } .sumline { font-size: 14.5px; padding: 4px 17px; } .sumline strong { font-size: 16px; } .meterline { padding: 9px 17px 0; font-size: 13px; } .notice, .bill { border-radius: 16px; }
 .dial { width: 78px; height: 78px; } .dial strong { font-size: 17px; } .rings { gap: 14px; } .ring { gap: 14px; } .columns span, .columns em { font-size: 12.5px; }
 .ticket { padding: 10px 12px; gap: 4px; margin-bottom: 8px; border-radius: 12px; font-size: 13px; } .ticket .worth { font-size: 14px; } .column { padding: 11px 9px; min-height: 260px; } .column h2 { font-size: 14.5px; margin-bottom: 9px; }
 .threads .face { width: 36px; height: 36px; font-size: 13px; } .threads a { grid-template-columns: 36px minmax(0, 1fr) auto; } .chat li { font-size: 14px; padding: 9px 14px; border-radius: 15px 15px 15px 5px; } .chat li.mine { border-radius: 15px 15px 5px; }

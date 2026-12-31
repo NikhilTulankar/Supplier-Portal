@@ -139,6 +139,7 @@ input::file-selector-button { font: inherit; font-weight: 600; margin-right: 12p
 .home .aside section { margin-bottom: 20px; }
 section > form { max-width: none; }
 .kinds { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-top: 20px; }
+.kinds.six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .kinds button { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--panel); text-align: left; cursor: pointer; }
 .kinds strong { grid-column: 1; grid-row: 1; font-size: 26px; line-height: 1.2; }
 .kinds .icon { grid-column: 2; grid-row: 1; color: var(--accent); }
@@ -224,6 +225,7 @@ dialog::backdrop { background: rgb(10 12 28 / 0.6); }
 	.kinds { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
 	.kinds button { grid-column: span 2; padding: 12px; }
 	.kinds button:nth-child(n + 4) { grid-column: span 3; }
+	.kinds.six button { grid-column: span 2; }
 	.kinds strong { font-size: 22px; }
 	.tasks { padding: 2px 14px; }
 	.tasks li { grid-template-columns: 40px minmax(0, 1fr) auto; }
