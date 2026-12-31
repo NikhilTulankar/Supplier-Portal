@@ -7,6 +7,7 @@ from frappe.utils import cint
 import supplier_portal
 from supplier_portal.branding import brand_style
 from supplier_portal.utils import get_settings, suppliers_of_user
+from supplier_portal.whatsapp import is_available
 
 no_cache = 1
 
@@ -14,6 +15,7 @@ FEATURES = (
 	"allow_quotations",
 	"allow_order_response",
 	"allow_shipments",
+	"allow_service_reports",
 	"allow_invoices",
 	"allow_statement",
 	"allow_documents",
@@ -43,6 +45,7 @@ def get_context(context):
 		"user": frappe.utils.get_fullname(frappe.session.user),
 		"suppliers": suppliers_of_user(),
 		"features": {field: cint(settings.get(field)) for field in FEATURES},
+		"whatsapp": is_available(),
 		"today": frappe.utils.today(),
 		"date_format": frappe.db.get_default("date_format") or "dd-mm-yyyy",
 		"max_mb": cint(settings.max_file_size_mb) or 10,
