@@ -2,5 +2,7 @@
 
 [post_model_sync]
 supplier_portal.patches.v1_1_defaults
+supplier_portal.patches.v1_5_service_reports
 supplier_portal.patches.v1_2_design
 supplier_portal.patches.v1_4_design
+supplier_portal.patches.v1_5_payment_status

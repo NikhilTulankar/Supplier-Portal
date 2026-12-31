@@ -1,4 +1,4 @@
-"""How much of each purchase order line can still be shipped or invoiced."""
+"""How much of each purchase order line can still be shipped, reported as finished or invoiced."""
 
 import frappe
 from frappe.query_builder.functions import Sum
@@ -10,7 +10,7 @@ OPEN_STATUSES = ("To Receive and Bill", "To Bill", "To Receive")
 
 
 def order_lines(orders):
-	"""Lines of the given orders with `to_ship`, `in_transit` and `to_invoice` quantities."""
+	"""Lines of the given orders with `to_ship`, `in_transit`, `to_report` and `to_invoice` quantities."""
 	if not orders:
 		return []
 
@@ -43,7 +43,11 @@ def order_lines(orders):
 
 	in_transit = qty_in_transit(orders)
 	invoiced = qty_invoiced(orders)
-	received_only = cint(get_settings().invoice_received_only)
+	reported = qty_reported(orders)
+	settings = get_settings()
+	received_only = cint(settings.invoice_received_only)
+	reports_on = cint(settings.allow_service_reports)
+	approved_only = reports_on and cint(settings.service_approval_required)
 
 	for line in lines:
 		precision = 6
@@ -53,7 +57,23 @@ def order_lines(orders):
 		line.to_ship = (
 			max(flt(line.qty - line.received_qty - line.in_transit, precision), 0) if ships else 0
 		)
-		billable = min(flt(line.received_qty), flt(line.qty)) if (ships and received_only) else flt(line.qty)
+		line.is_service = not (line.is_stock_item or line.is_fixed_asset or line.delivered_by_supplier)
+		work = reported.get(line.name) or {}
+		# a receipt or an invoice entered by the buyer also shows that the work was done
+		line.approved_qty = min(max(flt(work.get("Approved")), flt(line.received_qty)), flt(line.qty))
+		line.reported_qty = min(
+			max(flt(work.get("Approved")) + flt(work.get("Pending Review")), flt(line.received_qty), line.invoiced_qty),
+			flt(line.qty),
+		)
+		line.to_report = (
+			flt(line.qty - line.reported_qty, precision) if line.is_service and reports_on else 0
+		)
+		if ships and received_only:
+			billable = min(flt(line.received_qty), flt(line.qty))
+		elif line.is_service and approved_only:
+			billable = line.approved_qty
+		else:
+			billable = flt(line.qty)
 		line.to_invoice = max(flt(billable - line.invoiced_qty, precision), 0)
 	return lines
 
@@ -70,6 +90,23 @@ def qty_in_transit(orders):
 		.groupby(row.purchase_order_item)
 	).run()
 	return dict(rows)
+
+
+def qty_reported(orders):
+	"""Finished work per order line, as {line: {status: qty}}. Work sent back does not count."""
+	report = frappe.qb.DocType("Supplier Service Report")
+	row = frappe.qb.DocType("Supplier Service Report Item")
+	result = {}
+	for line, status, qty in (
+		frappe.qb.from_(row)
+		.inner_join(report)
+		.on(report.name == row.parent)
+		.select(row.purchase_order_item, report.status, Sum(row.qty))
+		.where(report.purchase_order.isin(orders) & report.status.isin(["Pending Review", "Approved"]))
+		.groupby(row.purchase_order_item, report.status)
+	).run():
+		result.setdefault(line, {})[status] = flt(qty)
+	return result
 
 
 def qty_invoiced(orders):

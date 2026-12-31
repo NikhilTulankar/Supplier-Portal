@@ -77,7 +77,8 @@ def set_progress(row, lines, paid):
 	row.needs_confirmation = needs_confirmation(row)
 	row.can_ship = is_open and any(line.to_ship for line in lines)
 	row.can_invoice = is_open and any(line.to_invoice for line in lines)
-	ship_dates = [line.schedule_date for line in lines if line.to_ship and line.schedule_date]
+	row.can_report = is_open and any(line.to_report for line in lines)
+	ship_dates = [line.schedule_date for line in lines if (line.to_ship or line.to_report) and line.schedule_date]
 	row.next_delivery = min(ship_dates) if ship_dates and is_open else None
 
 	shipping = [line for line in lines if (line.is_stock_item or line.is_fixed_asset)]
@@ -93,6 +94,19 @@ def set_progress(row, lines, paid):
 		"invoiced": round(min(flt(row.per_billed), 100)),
 		"paid": round(paid),
 	}
+	work = [line for line in lines if line.is_service]
+	if work and not shipping and cint(get_settings().allow_service_reports):
+		# a service order follows the same road: finished instead of shipped, approved instead of received
+		total = sum(flt(line.qty) for line in work) or 1
+		done = sum(line.reported_qty for line in work)
+		row.progress.update(
+			{
+				"service": True,
+				"confirmed": 100 if row.supplier_response == "Accepted" or done else 0,
+				"shipped": round(100 * done / total),
+				"received": round(100 * sum(line.approved_qty for line in work) / total),
+			}
+		)
 
 
 def needs_confirmation(row):
@@ -193,9 +207,38 @@ def get_order(name, supplier=None):
 			"response": response[0] if response else None,
 			"can_respond": can_respond(doc),
 			"shipments": get_shipments(supplier, order=doc.name),
+			"reports": get_reports(supplier, doc.name),
 		}
 	)
 	return row
+
+
+def get_reports(supplier, order):
+	"""Finished work the supplier reported on this order, newest first."""
+	rows = frappe.get_all(
+		"Supplier Service Report",
+		filters={"supplier": supplier, "purchase_order": order},
+		fields=[
+			"name",
+			"status",
+			"started_on",
+			"finished_on",
+			"location",
+			"remarks",
+			"reviewer_note",
+			"creation",
+		],
+		order_by="creation desc",
+	)
+	for row in rows:
+		row["items"] = frappe.get_all(
+			"Supplier Service Report Item",
+			filters={"parent": row.name},
+			fields=["item_name", "qty", "uom"],
+			order_by="idx",
+		)
+		row.files = list_files("Supplier Service Report", row.name)
+	return rows
 
 
 def can_respond(doc):

@@ -216,12 +216,22 @@ def to_text(html):
 
 def attach_upload(doctype, name, required=False, key="file"):
 	"""Attach the file sent with this request as a private file."""
-	uploaded = frappe.request.files.get(key) if getattr(frappe, "request", None) else None
-	if not uploaded or not uploaded.filename:
-		if required:
-			frappe.throw(_("Please attach a file."))
-		return None
+	files = attach_uploads(doctype, name, required=required, key=key, limit=1)
+	return files[0] if files else None
 
+
+def attach_uploads(doctype, name, required=False, key="file", limit=5):
+	"""Attach every file sent under `key`, up to `limit`."""
+	sent = frappe.request.files.getlist(key) if getattr(frappe, "request", None) else []
+	sent = [file for file in sent if file and file.filename]
+	if required and not sent:
+		frappe.throw(_("Please attach a file."))
+	if len(sent) > limit:
+		frappe.throw(_("Attach up to {0} files.").format(limit))
+	return [save_upload(file, doctype, name) for file in sent]
+
+
+def save_upload(uploaded, doctype, name):
 	filename = os.path.basename(uploaded.filename.replace("\\", "/"))
 	extension = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
 	if extension not in ALLOWED_FILES:
@@ -294,13 +304,25 @@ def notify_buyer(doc, subject, owner=None):
 	)
 
 
-def notify_supplier(supplier, subject, message, route=""):
-	"""Email everyone who uses the portal for this supplier. Never blocks the action itself."""
-	if not cint(get_settings().email_suppliers):
+def notify_supplier(supplier, subject, message, route="", email=True):
+	"""Tell everyone who uses the portal for this supplier, by WhatsApp and email.
+
+	Never blocks the action itself. Pass `email=False` when ERPNext already sends its own email.
+	"""
+	from supplier_portal.whatsapp import queue_alert
+
+	users = portal_users(supplier)
+	frappe.db.savepoint("whatsapp_alert")
+	try:
+		queue_alert(supplier, users, subject, message)
+	except Exception:
+		frappe.db.rollback(save_point="whatsapp_alert")
+		frappe.clear_last_message()
+		frappe.log_error(title="Supplier Portal: WhatsApp alert failed")
+
+	if not email or not cint(get_settings().email_suppliers):
 		return
-	recipients = frappe.get_all(
-		"User", filters={"name": ["in", portal_users(supplier)], "enabled": 1}, pluck="email"
-	)
+	recipients = frappe.get_all("User", filters={"name": ["in", users], "enabled": 1}, pluck="email")
 	if not recipients:
 		return
 	# names the supplier, because one login can belong to several

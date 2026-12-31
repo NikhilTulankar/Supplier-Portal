@@ -53,7 +53,9 @@ One login can belong to several suppliers; a switcher then appears in the menu.
 | Confirms an order | **Supplier Response** and the standard Order Confirmation fields on the Purchase Order |
 | Asks for new delivery dates | **Supplier Order Response** to approve or decline. Approving updates the order's dates |
 | Sends a shipment notice | **Supplier Shipment Notice** with a button that creates the Purchase Receipt |
+| Reports finished work on a service order, with photos or a signed report | **Supplier Service Report** to approve or send back. Services can be invoiced only after approval; switch this off in the settings |
 | Submits an invoice with a file | Draft **Purchase Invoice** at the order's rates, linked to receipts. A different total is noted in the comments |
+| Sees when each invoice will be paid: received, checked, payment date, paid | **Plan Payment** on a Purchase Invoice, or for several from the list. Without it the due date is shown |
 | Follows invoices, payments and the account statement | Nothing to do |
 | Uploads certificates with expiry dates | **Supplier Portal Document** to approve. Approving adds the file to the Supplier's attachments. Suppliers are reminded before expiry |
 | Asks to change address or bank details | **Supplier Detail Request** to approve |
@@ -67,8 +69,19 @@ One login can belong to several suppliers; a switcher then appears in the menu.
 
 Everything waiting for you is on the **Supplier Portal** workspace.
 
-Suppliers also get an email for a new order or quote request, rejected goods, an approved invoice and a payment.
-Each alert has its own switch in the settings.
+Suppliers also get an email for a new order or quote request, rejected goods, an approved invoice, a planned payment date and a payment.
+Each alert has its own switch in the settings. The same alerts can go out on WhatsApp.
+
+## WhatsApp alerts
+
+You need your own WhatsApp Business account with Meta. Meta charges for these messages.
+
+1. In WhatsApp Manager, create a **Utility** template with the body shown in **Supplier WhatsApp Settings**, and wait for approval.
+2. Enter the Phone Number ID, a permanent access token and the template name in **Supplier WhatsApp Settings**. Use **Send Test Message**.
+3. Each supplier login turns alerts on under **Company details** with its own number. Nobody gets a message without doing this.
+
+Every message is listed in **Supplier WhatsApp Message** with the reason if it failed. "Sent" means WhatsApp accepted it; delivery is shown in
+WhatsApp Manager. The list is cleared after 90 days.
 
 ## Designs
 
@@ -87,6 +100,8 @@ Upgrading to 1.4 switches the portal to Fusion once. You can change it back in t
 - Nothing a supplier does posts to your ledger or stock. Your team submits every quotation, receipt and invoice.
 - Approving a detail request does not change the supplier or bank account. Check bank changes by phone, on a number
   you already have, and then update the record yourself.
+- Quantities on a service order that were already invoiced or received count as finished, so older orders are not asked for again.
+- A payment on hold is shown as "On hold" to the supplier. The hold reason stays internal.
 - By default, stock items can be invoiced only after receipt. Change this in the settings.
 - Orders dated before the install day are not flagged for confirmation. Change **Ask for confirmation on orders dated from**.
 - RFQ attachments are visible to suppliers only when **Send Attached Files** is ticked on the RFQ.
@@ -106,4 +121,7 @@ Upgrading to 1.4 switches the portal to Fusion once. You can change it back in t
 ```bash
 bench --site test-site set-config allow_tests true
 bench --site test-site run-tests --module supplier_portal.tests.test_portal
+bench --site test-site run-tests --module supplier_portal.tests.test_services
+bench --site test-site run-tests --module supplier_portal.tests.test_payments
+bench --site test-site run-tests --module supplier_portal.tests.test_whatsapp
 ```

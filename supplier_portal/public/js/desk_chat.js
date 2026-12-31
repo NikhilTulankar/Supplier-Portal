@@ -1,5 +1,30 @@
 frappe.provide("supplier_portal");
 
+/** Ask for a date and show it to the suppliers of these invoices. */
+supplier_portal.plan_payment = (names, current) =>
+	new Promise((resolve) =>
+		frappe.prompt(
+			[
+				{
+					fieldname: "date",
+					fieldtype: "Date",
+					label: __("Payment date"),
+					default: current,
+					description: __("Suppliers see this date on the portal. Leave it empty to show the due date again."),
+				},
+			],
+			({ date }) =>
+				frappe
+					.call({ method: "supplier_portal.buyer.plan_payment", args: { names: JSON.stringify(names), date }, freeze: true })
+					.then(({ message }) => {
+						frappe.show_alert({ message: __("{0} invoices updated", [message]), indicator: "green" });
+						resolve();
+					}),
+			__("Plan Payment"),
+			__("Save")
+		)
+	);
+
 /** Open the message thread that this supplier sees on the portal. */
 supplier_portal.chat = (frm, supplier) => {
 	const args = { doctype: frm.doctype, name: frm.docname, supplier };

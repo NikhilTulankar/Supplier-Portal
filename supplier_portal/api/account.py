@@ -22,6 +22,7 @@ DOWNLOADABLE = (
 	"Supplier Quotation",
 	"Purchase Invoice",
 	"Supplier Shipment Notice",
+	"Supplier Service Report",
 	"Supplier Portal Document",
 	"Supplier Detail Request",
 	"Supplier Price Request",

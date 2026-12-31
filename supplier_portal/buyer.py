@@ -4,10 +4,10 @@ from urllib.parse import quote
 
 import frappe
 from frappe import _
-from frappe.utils import flt, getdate, validate_email_address
+from frappe.utils import cint, flt, getdate, validate_email_address
 
 from supplier_portal.api.account import MESSAGE_DOCTYPES, add_message, read_messages
-from supplier_portal.utils import clean, get_own_doc, notify_supplier
+from supplier_portal.utils import clean, clean_date, get_own_doc, get_settings, notify_supplier
 
 
 @frappe.whitelist(methods=["POST"])
@@ -74,6 +74,35 @@ def review_submission(doctype, name, decision, note=None):
 	subject = _("{0}: {1}").format(doc.document_type if is_document else doc.request_type, _(decision).lower())
 	notify_supplier(
 		doc.supplier, subject, note or subject, "documents" if is_document else "company"
+	)
+
+
+@frappe.whitelist(methods=["POST"])
+def review_service_report(name, decision, note=None):
+	"""Approve finished work, which lets the supplier invoice it, or send it back with a reason."""
+	doc = frappe.get_doc("Supplier Service Report", name, for_update=True)
+	doc.check_permission("write")
+	if doc.status != "Pending Review":
+		frappe.throw(_("{0} has already been reviewed.").format(doc.name))
+	if decision not in ("Approved", "Rejected"):
+		frappe.throw(_("Invalid decision"))
+	note = clean(note, _("Note"), required=decision == "Rejected", limit=1000)
+	doc.db_set(
+		{
+			"status": decision,
+			"reviewer_note": note,
+			"reviewed_by": frappe.session.user,
+			"reviewed_on": frappe.utils.today(),
+		}
+	)
+	approved = decision == "Approved"
+	notify_supplier(
+		doc.supplier,
+		(_("Your work on {0} was approved") if approved else _("Your work report for {0} was sent back")).format(
+			doc.purchase_order
+		),
+		note or _("You can send your invoice for it now."),
+		f"orders/{quote(doc.purchase_order, safe='')}",
 	)
 
 
@@ -191,6 +220,49 @@ def apply_price(request):
 	price.update({**key, "price_list_rate": request.proposed_rate, "valid_from": start, "buying": 1})
 	price.insert()
 	return price.name
+
+
+# ---------- payments ----------
+
+
+@frappe.whitelist(methods=["POST"])
+def plan_payment(names, date=None):
+	"""Tell suppliers when their invoices will be paid. An empty date goes back to the due date."""
+	names = frappe.parse_json(names) if isinstance(names, str) and names.startswith("[") else [names]
+	date = clean_date(date, _("Payment date"), not_before=frappe.utils.today())
+	changed = {}
+	for name in names[:200]:
+		doc = frappe.get_doc("Purchase Invoice", str(name), for_update=True)
+		doc.check_permission("write")
+		if doc.docstatus != 1 or doc.is_return or flt(doc.outstanding_amount) <= 0:
+			frappe.throw(_("{0} has nothing left to pay.").format(doc.name))
+		if (getdate(doc.portal_payment_date) if doc.portal_payment_date else None) == date:
+			continue
+		doc.db_set("portal_payment_date", date)
+		doc.add_comment(
+			"Info",
+			_("planned the payment for {0}").format(frappe.utils.formatdate(date))
+			if date
+			else _("removed the planned payment date"),
+		)
+		changed.setdefault(doc.supplier, []).append(doc)
+
+	if date and cint(get_settings().alert_payment_date):
+		for supplier, docs in changed.items():
+			many = len(docs) > 1
+			notify_supplier(
+				supplier,
+				_("Payment planned for {0}").format(frappe.utils.formatdate(date)),
+				"\n".join(
+					"{}: {}".format(
+						doc.bill_no or doc.name,
+						frappe.utils.fmt_money(doc.outstanding_amount, currency=doc.party_account_currency),
+					)
+					for doc in docs
+				),
+				"payments" if many else f"invoices/{quote(docs[0].name, safe='')}",
+			)
+	return sum(len(docs) for docs in changed.values())
 
 
 # ---------- messages ----------

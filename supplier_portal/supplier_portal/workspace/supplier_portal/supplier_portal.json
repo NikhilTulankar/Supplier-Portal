@@ -13,7 +13,7 @@
  "parent_page": "",
  "sequence_id": 30.0,
  "creation": "2026-12-30 10:00:00",
- "modified": "2026-12-30 16:00:00",
+ "modified": "2026-12-31 11:00:00",
  "modified_by": "Administrator",
  "owner": "Administrator",
  "docstatus": 0,
@@ -33,7 +33,7 @@
    "role": "System Manager"
   }
  ],
- "content": "[{\"id\": \"h1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Waiting for You</b></span>\", \"col\": 12}}, {\"id\": \"s0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Responses\", \"col\": 3}}, {\"id\": \"s1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Shipments\", \"col\": 3}}, {\"id\": \"s2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Documents\", \"col\": 3}}, {\"id\": \"s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Details\", \"col\": 3}}, {\"id\": \"s4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Prices\", \"col\": 3}}, {\"id\": \"sp\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"c0\", \"type\": \"card\", \"data\": {\"card_name\": \"Purchasing\", \"col\": 4}}, {\"id\": \"c1\", \"type\": \"card\", \"data\": {\"card_name\": \"Portal\", \"col\": 4}}, {\"id\": \"c2\", \"type\": \"card\", \"data\": {\"card_name\": \"Setup\", \"col\": 4}}]",
+ "content": "[{\"id\": \"h1\", \"type\": \"header\", \"data\": {\"text\": \"<span class=\\\"h4\\\"><b>Waiting for You</b></span>\", \"col\": 12}}, {\"id\": \"s0\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Responses\", \"col\": 3}}, {\"id\": \"s1\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Shipments\", \"col\": 3}}, {\"id\": \"s5\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Finished Work\", \"col\": 3}}, {\"id\": \"s2\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Documents\", \"col\": 3}}, {\"id\": \"s3\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Details\", \"col\": 3}}, {\"id\": \"s4\", \"type\": \"shortcut\", \"data\": {\"shortcut_name\": \"Prices\", \"col\": 3}}, {\"id\": \"sp\", \"type\": \"spacer\", \"data\": {\"col\": 12}}, {\"id\": \"c0\", \"type\": \"card\", \"data\": {\"card_name\": \"Purchasing\", \"col\": 4}}, {\"id\": \"c1\", \"type\": \"card\", \"data\": {\"card_name\": \"Portal\", \"col\": 4}}, {\"id\": \"c2\", \"type\": \"card\", \"data\": {\"card_name\": \"Setup\", \"col\": 4}}]",
  "links": [
   {
    "type": "Card Break",
@@ -98,7 +98,7 @@
    "label": "Portal",
    "hidden": 0,
    "is_query_report": 0,
-   "link_count": 6,
+   "link_count": 7,
    "onboard": 0
   },
   {
@@ -116,6 +116,16 @@
    "label": "Supplier Shipment Notice",
    "link_type": "DocType",
    "link_to": "Supplier Shipment Notice",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0
+  },
+  {
+   "type": "Link",
+   "label": "Supplier Service Report",
+   "link_type": "DocType",
+   "link_to": "Supplier Service Report",
    "hidden": 0,
    "is_query_report": 0,
    "link_count": 0,
@@ -166,7 +176,7 @@
    "label": "Setup",
    "hidden": 0,
    "is_query_report": 0,
-   "link_count": 2,
+   "link_count": 4,
    "onboard": 0
   },
   {
@@ -184,6 +194,26 @@
    "label": "Supplier Portal Settings",
    "link_type": "DocType",
    "link_to": "Supplier Portal Settings",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0
+  },
+  {
+   "type": "Link",
+   "label": "Supplier WhatsApp Settings",
+   "link_type": "DocType",
+   "link_to": "Supplier WhatsApp Settings",
+   "hidden": 0,
+   "is_query_report": 0,
+   "link_count": 0,
+   "onboard": 0
+  },
+  {
+   "type": "Link",
+   "label": "Supplier WhatsApp Message",
+   "link_type": "DocType",
+   "link_to": "Supplier WhatsApp Message",
    "hidden": 0,
    "is_query_report": 0,
    "link_count": 0,
@@ -208,6 +238,15 @@
    "color": "Orange",
    "format": "{} pending",
    "stats_filter": "{\"status\": \"In Transit\"}"
+  },
+  {
+   "label": "Finished Work",
+   "type": "DocType",
+   "link_to": "Supplier Service Report",
+   "doc_view": "List",
+   "color": "Orange",
+   "format": "{} pending",
+   "stats_filter": "{\"status\": \"Pending Review\"}"
   },
   {
    "label": "Documents",
