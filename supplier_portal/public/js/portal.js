@@ -131,7 +131,7 @@
 			if (value === null || value === undefined) continue;
 			form.set(key, typeof value === "object" ? JSON.stringify(value) : value);
 		}
-		if (file) form.set("file", file);
+		for (const one of [file].flat()) if (one) form.append("file", one);
 		let response;
 		try {
 			response = await fetch(`/api/method/supplier_portal.api.${method}`, {
@@ -162,12 +162,17 @@
 		<circle class="tyre" cx="17" cy="37" r="7"/><circle class="tyre" cx="42" cy="37" r="7"/><circle class="tyre" cx="73" cy="37" r="7"/>
 		<circle class="hub" cx="17" cy="37" r="2.600"/><circle class="hub" cx="42" cy="37" r="2.600"/><circle class="hub" cx="73" cy="37" r="2.600"/></svg>`);
 
+	/** The stages of one order. Service orders are finished and approved instead of shipped and received. */
+	const SERVICE = { shipped: "Work done", received: "Approved" };
+	const stagesOf = (progress) => STAGES.filter(([key]) => progress[key] !== null)
+		.map(([key, label]) => [key, (progress.service && SERVICE[key]) || label]);
+
 	/** How far along an order is, in words for screen readers. */
-	const inWords = (progress) => STAGES.filter(([key]) => progress[key] !== null).map(([key, label]) => `${label} ${progress[key]}%`).join(", ");
+	const inWords = (progress) => stagesOf(progress).map(([key, label]) => `${label} ${progress[key]}%`).join(", ");
 
 	/** Express and Fusion: the order as a road, with the truck at the furthest point reached. */
 	const road = (progress) => {
-		const shown = STAGES.filter(([key]) => progress[key] !== null);
+		const shown = stagesOf(progress);
 		let at = 0;
 		shown.forEach(([key], i) => { if (progress[key] > 0) at = i ? i - 1 + progress[key] / 100 : 0; });
 		const summary = shown.map(([key, label]) => `${label} ${progress[key]}%`).join(", ");
@@ -189,7 +194,7 @@
 
 	const track = (progress, big) => {
 		if (express && big) return html`<section class="roadbox">${road(progress)}</section>`;
-		const shown = STAGES.filter(([key]) => progress[key] !== null);
+		const shown = stagesOf(progress);
 		const summary = shown.map(([key, label]) => `${label} ${progress[key]}%`).join(", ");
 		return html`<div class="track ${big ? "big" : ""}" role="img" aria-label="${summary}" title="${summary}">${shown.map(
 			([key, label]) => html`<span class="${progress[key] >= 100 ? "full" : progress[key] ? "part" : ""}">${big ? icon(key) : ""}<b><i style="width:${progress[key]}%"></i></b><em>${label}<small>${
@@ -203,6 +208,7 @@
 		if (row.supplier_response === "Change Requested") return html`<span class="tag">Change requested</span>`;
 		if (row.needs_confirmation) return html`<span class="tag wait">Needs confirmation</span>`;
 		if (row.can_ship) return html`<span class="tag wait">To ship</span>`;
+		if (row.can_report) return html`<span class="tag wait">Work to report</span>`;
 		if (row.can_invoice) return html`<span class="tag wait">Ready to invoice</span>`;
 		return tag("In progress");
 	};
@@ -231,10 +237,10 @@
 			${type === "number" ? html`step="any"` : ""}>`, hint, wide);
 	const textarea = (name, label, { value = "", hint = "", required = false } = {}) =>
 		field(name, label, html`<textarea id="f-${name}" name="${name}" ${required ? html`required` : ""} maxlength="2000">${value}</textarea>`, hint, true);
-	const upload = (label, required, hint) => express
-		? html`<div class="field wide"><span class="label">${label}</span><label class="drop"><input id="f-file" name="file" type="file" aria-label="${label}" accept=".pdf,.png,.jpg,.jpeg,.xlsx,.docx" ${required ? html`required` : ""}>
-			${icon("document")}<span><strong>Drop a file here or choose one</strong><small>${hint || `PDF, image, Word or Excel, up to ${boot.max_mb} MB`}</small></span></label></div>`
-		: field("file", label, html`<input id="f-file" name="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.xlsx,.docx" ${required ? html`required` : ""}>`,
+	const upload = (label, required, hint, many) => express
+		? html`<div class="field wide"><span class="label">${label}</span><label class="drop"><input id="f-file" name="file" type="file" aria-label="${label}" accept=".pdf,.png,.jpg,.jpeg,.xlsx,.docx" ${many ? html`multiple` : ""} ${required ? html`required` : ""}>
+			${icon("document")}<span><strong>${many ? "Drop files here or choose them" : "Drop a file here or choose one"}</strong><small>${hint || `PDF, image, Word or Excel, up to ${boot.max_mb} MB`}</small></span></label></div>`
+		: field("file", label, html`<input id="f-file" name="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.xlsx,.docx" ${many ? html`multiple` : ""} ${required ? html`required` : ""}>`,
 			hint || `PDF, image, Word or Excel, up to ${boot.max_mb} MB`, true);
 
 	const SECTIONS = { "Request for Quotation": "rfqs", "Purchase Order": "orders", "Purchase Receipt": "receipts", "Purchase Invoice": "invoices" };
@@ -338,9 +344,9 @@
 
 	// ---------- pages ----------
 
-	const VERBS = { quote: "Quote", confirm: "Confirm", ship: "Ship", invoice: "Invoice", document: "Renew" };
+	const VERBS = { quote: "Quote", confirm: "Confirm", ship: "Ship", service: "Report", invoice: "Invoice", document: "Renew" };
 	const jobLink = (task) => ({
-		quote: path("rfqs", task.name), confirm: path("orders", task.name), ship: path("orders", task.name, "ship"),
+		quote: path("rfqs", task.name), confirm: path("orders", task.name), ship: path("orders", task.name, "ship"), service: path("orders", task.name, "work"),
 		invoice: path("orders", task.name, "invoice"), document: path("documents"),
 	}[task.kind]);
 
@@ -397,6 +403,7 @@
 
 		async orders(name, action) {
 			if (action === "ship") return shipPage(name);
+			if (action === "work") return workPage(name);
 			if (action === "invoice") return invoiceForm(name);
 			if (name) return orderPage(name);
 			const { view = "open", search = "" } = query();
@@ -436,19 +443,20 @@
 			const first = await get("billing.list_invoices", { view });
 			const row = (invoice) => html`<tr class="row"><td><a href="${path("invoices", invoice.name)}">${invoice.bill_no || invoice.name}</a><div class="soft">${invoice.bill_no ? invoice.name : ""}</div></td>
 				<td data-label="Date">${date(invoice.bill_date || invoice.posting_date)}</td>
-				<td data-label="Payment due">${["Under review", "Debit note"].includes(invoice.state) ? "" : date(invoice.due_date)}</td>
+				<td data-label="Payment expected">${invoice.payment ? html`<div>${payWhen(invoice.payment)}<div class="soft">${payNote(invoice.payment)}</div></div>` : ""}</td>
 				<td data-label="Total" class="num">${money(invoice.grand_total, invoice.currency)}</td>
 				<td data-label="Unpaid" class="num">${invoice.state === "Under review" ? "" : money(invoice.outstanding_amount, invoice.party_account_currency)}</td>
 				<td data-label="Status">${tag(invoice.state)}</td></tr>`;
 			after(() => more("billing.list_invoices", { view }, first, row));
 			return html`<div class="head"><div><h1>Invoices</h1>${can.allow_invoices ? html`<p class="lead">To submit a new invoice, open the order and choose “Submit invoice”.</p>` : ""}</div></div>
 				<div class="bar">${tabs(view, [["all", "All"], ["review", "Under review"], ["unpaid", "Unpaid"], ["paid", "Paid"]], "invoices")}</div>
-				${first.rows.length ? html`<table class="stack"><thead><tr><th>Invoice</th><th>Date</th><th>Payment due</th><th class="num">Total</th><th class="num">Unpaid</th><th>Status</th></tr></thead>
+				${first.rows.length ? html`<table class="stack"><thead><tr><th>Invoice</th><th>Date</th><th>Payment expected</th><th class="num">Total</th><th class="num">Unpaid</th><th>Status</th></tr></thead>
 				<tbody id="rows">${first.rows.map(row)}</tbody></table>${moreButton(first)}` : empty("No invoices here", "Invoices you submit are listed with their payment status.")}`;
 		},
 
 		async payments() {
 			if (query().view === "statement") return statementPage();
+			if (query().view === "upcoming") return upcomingPage();
 			const first = await get("billing.list_payments");
 			const row = (payment) => html`<tr><td>${payment.reference_no || payment.name}<div class="soft">${payment.mode_of_payment}</div></td><td data-label="Paid on">${date(payment.posting_date)}</td>
 				<td data-label="For">${payment.references.map((ref) => ref.reference_doctype === "Purchase Invoice"
@@ -494,7 +502,8 @@
 		},
 
 		async company() {
-			const data = await get("account.get_profile");
+			const [data, whatsapp] = await Promise.all([get("account.get_profile"), boot.whatsapp ? get("alerts.get_whatsapp") : null]);
+			if (whatsapp) after(() => bindWhatsapp(whatsapp));
 			after(() => $("#change").addEventListener("click", () => ask({
 				title: "Ask to change details",
 				text: "Your buyer checks every change before it takes effect. For bank details, attach a cancelled cheque or bank letter.",
@@ -510,6 +519,7 @@
 			return html`<div class="head"><div><h1>${data.supplier_name}</h1><p class="lead">What your buyer has on record for you.</p></div><button class="btn main" id="change">Ask to change details</button></div>
 				<section ${data.address || data.tax_id || data.email || data.phone || data.payment_terms || data.banks.length ? "" : html`hidden`}><dl class="facts">${fact("Address", data.address)}${fact("Tax ID", data.tax_id)}${fact("Email", data.email)}${fact("Phone", data.phone)}${fact("Payment terms", data.payment_terms)}
 				${data.banks.map((bank) => fact("Bank account", `${bank.bank || ""}\n${bank.account_name || ""} ${bank.number || ""}\n${bank.branch_code || ""}`.trim()))}</dl></section>
+				${whatsapp ? whatsappPanel(whatsapp) : ""}
 				<section><h2>People with access</h2><ul>${data.users.map((user) => html`<li>${user.full_name} <span class="soft">${user.email}</span></li>`)}</ul>
 				<p class="soft small" style="margin-top:8px">To add or remove someone, ask your buyer.</p></section>
 				${data.requests.length ? html`<section><h2>Your change requests</h2><table class="stack"><thead><tr><th>Change</th><th>New details</th><th>Sent</th><th>Status</th></tr></thead><tbody>
@@ -517,6 +527,35 @@
 					<td data-label="Status"><div>${tag(row.status)}${row.reviewer_note ? html`<div class="soft">${row.reviewer_note}</div>` : ""}</div></td></tr>`)}</tbody></table></section>` : ""}`;
 		},
 	};
+
+	// ---------- WhatsApp alerts ----------
+
+	const whatsappPanel = (data) => html`<section class="wa ${data.enabled ? "on" : ""}">${icon("messages")}<div><h2>WhatsApp alerts</h2>
+		<p>${data.enabled ? html`On for <strong>${data.mobile_no}</strong>. New orders, quote requests, rejected goods and payments are sent to this number.`
+			: "Get new orders, quote requests, rejected goods and payments on WhatsApp. This is only for your own login."}</p></div>
+		<div class="actions"><button class="btn ${data.enabled ? "" : "main"}" id="wa-on">${data.enabled ? "Change number" : "Turn on"}</button>${data.enabled ? html`<button class="btn" id="wa-off">Turn off</button>` : ""}</div></section>`;
+	function bindWhatsapp(data) {
+		$("#wa-on").addEventListener("click", () => ask({
+			title: "WhatsApp alerts",
+			text: "By turning this on, you agree to receive alerts about your orders and payments on this number. You can turn it off here at any time.",
+			body: input("mobile_no", "Your WhatsApp number", { required: true, value: data.mobile_no, hint: "With country code, such as +91 98765 43210" }),
+			button: data.enabled ? "Save number" : "Turn on alerts",
+			action: async (values) => {
+				await post("alerts.save_whatsapp", { enabled: 1, mobile_no: values.mobile_no });
+				await done("WhatsApp alerts are on");
+			},
+		}));
+		if ($("#wa-off")) $("#wa-off").addEventListener("click", async (event) => {
+			event.target.disabled = true;
+			try {
+				await post("alerts.save_whatsapp", { enabled: 0 });
+				await done("WhatsApp alerts are off");
+			} catch (problem) {
+				event.target.disabled = false;
+				toast(problem.message);
+			}
+		});
+	}
 
 	/** Fusion: money, delivery and the latest message, side by side. */
 	const facts3 = (data) => html`<div class="strip">${data.money ? moneyPanel(data.money) : ""}
@@ -527,8 +566,8 @@
 	async function fusionHome(data) {
 		const page = await get("orders.list_orders", { view: "open" });
 		const tasks = data.tasks;
-		const kinds = [["quote", "To quote"], ["confirm", "To confirm"], ["ship", "To ship"], ["invoice", "To invoice"], ["document", "To renew"]];
-		const say = { quote: "Send your prices", confirm: "Confirm this order", ship: "Ship these goods", invoice: "Send your invoice", document: "Renew this document" };
+		const kinds = [["quote", "To quote"], ["confirm", "To confirm"], ["ship", "To ship"], ...serviceKind(tasks), ["invoice", "To invoice"], ["document", "To renew"]];
+		const say = { quote: "Send your prices", confirm: "Confirm this order", ship: "Ship these goods", service: "Report your finished work", invoice: "Send your invoice", document: "Renew this document" };
 		const progress = Object.fromEntries([...page.rows, ...data.deliveries].map((row) => [row.name, row.progress]));
 		const urgent = (row) => (row.next_delivery ? String(row.next_delivery) : "9999");
 		const rows = [...page.rows].sort((a, b) => urgent(a).localeCompare(urgent(b))).slice(0, 7);
@@ -554,7 +593,7 @@
 		});
 		return html`<div class="hero" id="now" aria-live="polite">${tasks.length ? "" : html`<div class="job"><h1>You are all done</h1><p class="which">New requests and orders will show up here.</p></div>`}</div>
 			${boot.welcome ? html`<div class="note pre">${boot.welcome}</div>` : ""}
-			${tasks.length ? html`<div class="kinds" role="group" aria-label="Show the first job of a kind">${kinds.map(([kind, label]) => {
+			${tasks.length ? html`<div class="kinds ${kinds.length > 5 ? "six" : ""}" role="group" aria-label="Show the first job of a kind">${kinds.map(([kind, label]) => {
 				const count = tasks.filter((task) => task.kind === kind).length;
 				return html`<button type="button" data-jump="${kind}" data-kind="${kind}" aria-pressed="false" ${count ? "" : html`disabled`}>${icon(kind)}<strong>${count}</strong><span>${label}</span></button>`;
 			})}</div>` : ""}
@@ -585,7 +624,7 @@
 	function bindCommand() {
 		const box = $("#jump input");
 		const list = $("#found");
-		const places = [...NAV.map(([key, label]) => [key, label, path(key)]), ["orders", "Order board", `${path("orders")}?view=board`], ...(can.allow_statement ? [["payments", "Statement of account", `${path("payments")}?view=statement`]] : [])];
+		const places = [...NAV.map(([key, label]) => [key, label, path(key)]), ["orders", "Order board", `${path("orders")}?view=board`], ...(can.allow_statement ? [["payments", "When will I get paid", `${path("payments")}?view=upcoming`], ["payments", "Statement of account", `${path("payments")}?view=statement`]] : [])];
 		let picked = 0;
 		const find = (text) => {
 			const words = text.toLowerCase().split(/\s+/).filter(Boolean);
@@ -634,8 +673,10 @@
 		});
 	}
 
-	const taskFilters = (tasks) => html`<div class="kinds" role="group" aria-label="Show only">${[
-		["quote", "To quote"], ["confirm", "To confirm"], ["ship", "To ship"], ["invoice", "To invoice"], ["document", "To renew"],
+	/** The tile for service work, only for suppliers who have some. */
+	const serviceKind = (tasks) => (tasks.some((task) => task.kind === "service") ? [["service", "To report"]] : []);
+	const taskFilters = (tasks) => html`<div class="kinds ${serviceKind(tasks).length ? "six" : ""}" role="group" aria-label="Show only">${[
+		["quote", "To quote"], ["confirm", "To confirm"], ["ship", "To ship"], ...serviceKind(tasks), ["invoice", "To invoice"], ["document", "To renew"],
 	].map(([kind, label]) => {
 		const count = tasks.filter((task) => task.kind === kind).length;
 		return html`<button type="button" data-show="${kind}" aria-pressed="false" ${count ? "" : html`disabled`}>${icon(kind)}<strong>${count}</strong><span>${label}</span></button>`;
@@ -652,13 +693,15 @@
 		const key = [["overdue", "Overdue"], ["soon", "Due in 30 days"], ["later", "Due later"]];
 		const review = data.under_review
 			? html`<p class="small" style="margin-top:10px"><a href="${path("invoices")}?view=review">${plural(data.under_review, "invoice")} under review</a></p>` : "";
+		const coming = data.next
+			? html`<p class="next-pay"><a href="${path("payments")}?view=upcoming">${data.next.planned ? "Next payment" : "Next due"} ${date(data.next.date)}</a><strong>${money(data.next.amount, data.next.currency)}</strong></p>` : "";
 		if (!data.balances.length) return html`<section><h2>Unpaid invoices</h2><p class="soft">Nothing outstanding.</p>${review}</section>`;
 		return html`<section><h2>Unpaid invoices</h2>${data.balances.map((row) => {
 			const positive = key.reduce((sum, [name]) => sum + Math.max(row[name], 0), 0);
 			return html`<p class="sum">${money(row.overdue + row.soon + row.later, row.currency)}</p>
 				<div class="split" aria-hidden="true">${key.map(([name]) => row[name] > 0 ? html`<i class="${name}" style="width:${(100 * row[name]) / positive}%"></i>` : "")}</div>
 				<ul class="key">${key.map(([name, label]) => row[name] ? html`<li><span><i class="${name}"></i>${label}</span><span>${money(row[name], row.currency)}</span></li>` : "")}</ul>`;
-		})}${review}</section>`;
+		})}${coming}${review}</section>`;
 	}
 
 	// ---------- quote ----------
@@ -758,11 +801,15 @@
 		const response = data.response;
 		const confirmable = data.can_respond && data.supplier_response !== "Accepted";
 		const ship = can.allow_shipments && data.can_ship;
+		const work = data.can_report;
+		const { service } = data.progress;
+		const [moving, arrived] = service ? ["Work done", "Approved"] : ["On the way", "Received"];
 		const invoice = can.allow_invoices && data.can_invoice;
 
 		after(() => {
 			bindMessages(chat);
 			bindCancelShipment();
+			bindWithdrawReport();
 			const accept = $("#accept");
 			if (accept) accept.addEventListener("click", () => ask({
 				title: `Confirm ${name}`,
@@ -795,7 +842,8 @@
 				<div class="actions">
 				${confirmable ? html`<button class="btn main" id="accept">Confirm order</button>` : ""}
 				${ship ? html`<a class="btn ${confirmable ? "" : "main"}" href="${path("orders", name, "ship")}">Ship goods</a>` : ""}
-				${invoice ? html`<a class="btn ${confirmable || ship ? "" : "main"}" href="${path("orders", name, "invoice")}">Submit invoice</a>` : ""}
+				${work ? html`<a class="btn ${confirmable || ship ? "" : "main"}" href="${path("orders", name, "work")}">Report finished work</a>` : ""}
+				${invoice ? html`<a class="btn ${confirmable || ship || work ? "" : "main"}" href="${path("orders", name, "invoice")}">Submit invoice</a>` : ""}
 				${data.can_respond ? html`<button class="btn" id="change">Request a change</button>` : ""}
 				<a class="btn" href="${pdf("Purchase Order", name)}">Download PDF</a></div></div>
 			${data.status === "On Hold" ? html`<div class="note wait">The buyer has put this order on hold. Please do not ship until it is released.</div>` : ""}
@@ -803,15 +851,16 @@
 				${response.items.map((row) => html`<p>${row.item_name}: ${date(row.current_date)} to ${date(row.proposed_date)}</p>`)}</div>` : ""}
 			${data.supplier_response === "Change Declined" && response ? html`<div class="note bad"><p><strong>The buyer declined your change request.</strong> ${response.reviewer_note}</p><p>Confirm the order as it is, or send a new request.</p></div>` : ""}
 			${track(data.progress, true)}
-			<section><h2>Items</h2><table class="stack"><thead><tr><th>Item</th><th>Deliver by</th><th class="num">Ordered</th><th class="num">On the way</th><th class="num">Received</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead><tbody>
+			<section><h2>Items</h2><table class="stack"><thead><tr><th>Item</th><th>Deliver by</th><th class="num">Ordered</th><th class="num">${moving}</th><th class="num">${arrived}</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead><tbody>
 				${data.items.map((row) => html`<tr><td><strong>${row.item_name}</strong>${codes(row)}
 					${row.description && row.description !== row.item_name ? html`<div class="soft pre">${row.description}</div>` : ""}</td>
-					<td data-label="Deliver by">${date(row.schedule_date)}</td><td data-label="Ordered" class="num">${number(row.qty)} ${row.uom}</td><td data-label="On the way" class="num">${number(row.in_transit)}</td>
-					<td data-label="Received" class="num">${number(row.received_qty)}</td><td data-label="Rate" class="num">${money(row.rate, data.currency)}</td><td data-label="Amount" class="num">${money(row.amount, data.currency)}</td></tr>`)}
+					<td data-label="Deliver by">${date(row.schedule_date)}</td><td data-label="Ordered" class="num">${number(row.qty)} ${row.uom}</td><td data-label="${moving}" class="num">${number(service ? row.reported_qty : row.in_transit)}</td>
+					<td data-label="${arrived}" class="num">${number(service ? row.approved_qty : row.received_qty)}</td><td data-label="Rate" class="num">${money(row.rate, data.currency)}</td><td data-label="Amount" class="num">${money(row.amount, data.currency)}</td></tr>`)}
 				</tbody><tfoot><tr><td colspan="6">Before tax</td><td class="num">${money(data.net_total, data.currency)}</td></tr>
 				${data.taxes.map((tax) => html`<tr><td colspan="6">${tax.description}</td><td class="num">${money(tax.amount, data.currency)}</td></tr>`)}
 				<tr><td colspan="6">Total</td><td class="num">${money(data.grand_total, data.currency)}</td></tr></tfoot></table></section>
 			${data.shipments.length ? html`<section><h2>Shipments</h2>${shipmentTable(data.shipments)}</section>` : ""}
+			${data.reports.length ? html`<section><h2>Finished work</h2>${reportTable(data.reports)}</section>` : ""}
 			<section><h2>Delivery and payment</h2><dl class="facts">${fact("Deliver to", data.ship_to)}${fact("Bill to", data.bill_to)}
 				${data.payment_schedule.length ? html`<div><dt>Payment schedule</dt>${data.payment_schedule.map((row) => html`<dd>${money(row.amount, data.currency)} by ${date(row.due_date)}</dd>`)}</div>` : ""}</dl></section>
 			${data.terms ? html`<section><h2>Terms</h2><p class="pre soft">${data.terms}</p></section>` : ""}
@@ -849,9 +898,9 @@
 			rows.push(...page.rows);
 		}
 		const place = (row) => row.status === "On Hold" || row.supplier_response === "Change Requested" ? "buyer"
-			: row.needs_confirmation || row.supplier_response === "Change Declined" ? "confirm" : row.can_ship ? "ship" : row.can_invoice ? "invoice"
-			: row.progress.shipped > row.progress.received ? "road" : "buyer";
-		const columns = [["confirm", "To confirm", "confirm"], ["ship", "To ship", "ship"], ["road", "On the way", "shipments"], ["invoice", "To invoice", "invoice"], ["buyer", "With the buyer", "paid"]];
+			: row.needs_confirmation || row.supplier_response === "Change Declined" ? "confirm" : row.can_ship || row.can_report ? "ship" : row.can_invoice ? "invoice"
+			: !row.progress.service && row.progress.shipped > row.progress.received ? "road" : "buyer";
+		const columns = [["confirm", "To confirm", "confirm"], ["ship", rows.some((row) => row.can_report) ? "To deliver" : "To ship", "ship"], ["road", "On the way", "shipments"], ["invoice", "To invoice", "invoice"], ["buyer", "With the buyer", "paid"]];
 		return html`<div class="head"><h1>Orders</h1></div><div class="bar">${orderTabs("board")}</div>
 			<div class="board">${columns.map(([key, label, picture]) => {
 				const cards = rows.filter((row) => place(row) === key);
@@ -871,7 +920,7 @@
 		const data = await get("orders.get_order", { name });
 		const rows = data.items.filter((row) => row.to_ship > 0);
 		const back = html`<a class="back" href="${path("orders", name)}">Back to ${name}</a>`;
-		if (!rows.length || !data.can_ship) return html`${back}<h1>Ship goods</h1>${(data.progress && data.progress.shipped === null) ? empty("Nothing to ship on this order", "It is for services, so there are no goods to send. When the work is done, send your invoice from the order page.") : empty("Nothing left to ship", "Everything on this order is received or on its way.")}`;
+		if (!rows.length || !data.can_ship) return html`${back}<h1>Ship goods</h1>${data.progress.service || data.progress.shipped === null ? empty("Nothing to ship on this order", data.can_report ? "It is for services, so there are no goods to send. When the work is done, use “Report finished work” on the order page." : "It is for services, so there are no goods to send.") : empty("Nothing left to ship", "Everything on this order is received or on its way.")}`;
 		after(() => {
 			onSubmit($("#ship"), async (values, _, file) => {
 				await post("orders.create_shipment", { data: { ...values, order: name, items: itemRows() } }, file);
@@ -892,13 +941,109 @@
 			<p class="error" role="alert"></p><button class="btn main">Send shipment notice</button></form>`)}`;
 	}
 
+	// ---------- finished work on service orders ----------
+
+	const reportTable = (rows) => html`<table class="stack"><thead><tr><th>Report</th><th>Work</th><th>Finished on</th><th>Status</th><th></th></tr></thead><tbody>
+		${rows.map((row) => html`<tr><td>${row.name}${row.location ? html`<div class="soft">${row.location}</div>` : ""}</td>
+			<td>${row.items.map((item) => html`<div>${number(item.qty)} ${item.uom} ${item.item_name}</div>`)}<div class="soft pre">${row.remarks}</div>${files(row.files)}</td>
+			<td data-label="Finished on">${date(row.finished_on)}</td>
+			<td data-label="Status"><div>${tag(row.status)}${row.reviewer_note ? html`<div class="soft pre">${row.reviewer_note}</div>` : ""}</div></td>
+			<td>${row.status === "Pending Review" && can.allow_service_reports ? html`<button class="link" data-withdraw="${row.name}">Withdraw</button>` : ""}</td></tr>`)}</tbody></table>`;
+
+	function bindWithdrawReport() {
+		for (const button of $$("[data-withdraw]")) button.addEventListener("click", () => ask({
+			title: `Withdraw ${button.dataset.withdraw}`,
+			text: "Do this if something in the report was wrong. You can then send a new one.",
+			button: "Withdraw report",
+			action: async () => {
+				await post("services.cancel_report", { name: button.dataset.withdraw });
+				await done("Report withdrawn");
+			},
+		}));
+	}
+
+	async function workPage(name) {
+		const data = await get("orders.get_order", { name });
+		const rows = data.items.filter((row) => row.to_report > 0);
+		const back = html`<a class="back" href="${path("orders", name)}">Back to ${name}</a>`;
+		if (!rows.length || !data.can_report) return html`${back}<h1>Report finished work</h1>${empty("No work left to report", "Everything on this order is reported, or it has no services.")}`;
+		const sentBack = data.reports[0] && data.reports[0].status === "Rejected" ? data.reports[0] : null;
+		after(() => {
+			const chosen = () => [...$("#f-file").files];
+			onSubmit($("#work"), async (values) => {
+				const large = chosen().find((file) => file.size > boot.max_mb * 1024 * 1024);
+				if (large) throw new Error(`${large.name} is larger than ${boot.max_mb} MB.`);
+				if (chosen().length > 5) throw new Error("Attach up to 5 files.");
+				await post("services.create_report", { data: { ...values, order: name, items: itemRows() } }, chosen());
+				await done("Report sent. You can invoice once the buyer approves it.", path("orders", name));
+			});
+			bindPaper($("#work"), (values, boxes) => html`<div class="notice"><div class="band">${icon("service")}<span>Work report</span></div>
+				<div class="to"><span>For</span><strong>${data.company}</strong></div>
+				<div class="big"><div><span>Started</span><strong>${date(values.started_on) || "Not filled in"}</strong></div><div><span>Finished</span><strong>${date(values.finished_on) || "Pick a date"}</strong></div></div>
+				<ul>${rows.map((row, i) => boxes[i].qty > 0 ? html`<li><span>${row.item_name}</span><strong>${number(boxes[i].qty)} ${row.uom}</strong></li>` : "")}</ul>
+				${line("Order", name)}${line("Place of work", values.location)}${line("Files", $("#f-file") && chosen().length ? plural(chosen().length, "file") : "")}</div>
+				<p class="soft small">This is what the buyer will check.</p>`);
+		});
+		return html`${back}<div class="head"><div><h1>Report finished work for ${name}</h1><p class="lead">The buyer checks and approves it. After that you can send your invoice.</p></div></div>
+			${sentBack ? html`<div class="note bad"><p><strong>The buyer sent back your last report.</strong></p><p class="pre">${sentBack.reviewer_note}</p></div>` : ""}
+			${withPaper(html`<form id="work">${step(1, "What is finished")}${quantityTable(rows, "to_report", "Left to report")}
+			<div class="fields">${step(2, "When and where")}${input("started_on", "Work started", { type: "date", max: boot.today })}${input("finished_on", "Work finished", { type: "date", required: true, value: boot.today, max: boot.today })}${input("location", "Place of work", { hint: "Site, plant or department" })}
+			${step(3, "Proof")}${textarea("remarks", "What was done", { required: true })}${upload("Photos or signed report", false, `Up to 5 files. PDF, image, Word or Excel, ${boot.max_mb} MB each`, true)}</div>
+			<p class="error" role="alert"></p><button class="btn main">Send work report</button></form>`)}`;
+	}
+
+	// ---------- when will I get paid ----------
+
+	const payWhen = (payment) => !payment ? "" : payment.held ? "On hold" : payment.late ? `Was expected ${date(payment.date)}` : date(payment.date);
+	const payNote = (payment) => !payment || payment.held ? "" : payment.planned ? "Planned by accounts" : "Due date";
+
+	/** Four steps from sending an invoice to the money arriving. */
+	function payStages(data) {
+		const review = data.state === "Under review";
+		const paid = data.state === "Paid";
+		const last = data.payments[data.payments.length - 1];
+		const pay = data.payment;
+		const steps = [
+			["invoices", "Received", date(data.creation), true],
+			["confirmed", "Checked and approved", review ? "Being checked" : "Done", !review],
+			["calendar", pay && pay.planned ? "Payment planned" : "Payment date", review ? "Set after approval" : paid ? "Done" : payWhen(pay), paid || Boolean(pay && !pay.held)],
+			["payments", "Paid", paid ? (last ? date(last.posting_date) : "Done") : data.state === "Partly paid" ? "Partly paid" : "Not yet", paid],
+		];
+		const now = steps.findIndex(([, , , finished]) => !finished);
+		return html`<section><h2>When will I get paid?</h2><ol class="paysteps">${steps.map(([picture, label, text, finished], i) => html`<li class="${finished ? "finished" : i === now ? "now" : ""}" ${i === now ? html`aria-current="step"` : ""}>
+			<b>${icon(picture)}</b><strong>${label}</strong><span>${text}</span></li>`)}</ol>
+			${pay && pay.held ? html`<p class="paynote">The buyer has put this payment on hold. Send a message below to ask why.</p>`
+				: pay && pay.late ? html`<p class="paynote">This payment is late. Send a message below to ask for a new date.</p>`
+				: pay && !pay.planned ? html`<p class="soft small paynote">This is the due date. Accounts may set an exact payment date later.</p>` : ""}</section>`;
+	}
+
+	async function upcomingPage() {
+		const { rows, review } = await get("billing.get_upcoming");
+		const groups = [["late", "Late"], ["week", "In the next 7 days"], ["month", "In the next 30 days"], ["later", "Later"], ["held", "On hold"]];
+		const place = ({ payment }) => payment.held ? "held" : payment.late ? "late" : !payment.date ? "later" : daysFromToday(payment.date) <= 7 ? "week" : daysFromToday(payment.date) <= 30 ? "month" : "later";
+		const totals = (list, amount, currency) => {
+			const sums = {};
+			for (const row of list) sums[row[currency]] = (sums[row[currency]] || 0) + row[amount];
+			return Object.entries(sums).map(([code, sum]) => money(sum, code)).join(" + ");
+		};
+		return html`<div class="head"><div><h1>Payments</h1><p class="lead">When each invoice is expected to be paid.</p></div></div><div class="bar">${paymentTabs("upcoming")}</div>
+			${groups.map(([key, label]) => {
+				const own = rows.filter((row) => place(row) === key);
+				return own.length ? html`<section class="paygroup pay-${key}"><div class="top"><h2>${label}</h2><strong>${totals(own, "outstanding_amount", "party_account_currency")}</strong></div>
+					<ul>${own.map((row) => html`<li><a href="${path("invoices", row.name)}">${row.bill_no || row.name}</a><span>${payWhen(row.payment)}<small>${payNote(row.payment)}</small></span><b>${money(row.outstanding_amount, row.party_account_currency)}</b></li>`)}</ul></section>` : "";
+			})}
+			${review.length ? html`<section class="paygroup"><div class="top"><h2>Still being checked</h2><strong>${totals(review, "grand_total", "currency")}</strong></div>
+				<ul>${review.map((row) => html`<li><a href="${path("invoices", row.name)}">${row.bill_no || row.name}</a><span>Sent ${date(row.creation)}<small>The date is set after approval</small></span><b>${money(row.grand_total, row.currency)}</b></li>`)}</ul></section>` : ""}
+			${rows.length || review.length ? "" : empty("No payments coming up", "When the buyer approves an invoice, its expected payment date appears here.")}`;
+	}
+
 	// ---------- invoice ----------
 
 	async function invoiceForm(name) {
 		const data = await get("orders.get_order", { name });
 		const rows = data.items.filter((row) => row.to_invoice > 0);
 		const back = html`<a class="back" href="${path("orders", name)}">Back to ${name}</a>`;
-		if (!rows.length || !data.can_invoice) return html`${back}<h1>Submit invoice</h1>${empty("Nothing to invoice right now", "Goods can be invoiced after the buyer has received them, and only once.")}`;
+		if (!rows.length || !data.can_invoice) return html`${back}<h1>Submit invoice</h1>${empty("Nothing to invoice right now", data.progress.service ? "Services can be invoiced after the buyer has approved the finished work, and only once." : "Goods can be invoiced after the buyer has received them, and only once.")}`;
 		after(() => {
 			const form = $("#invoice");
 			const rates = Object.fromEntries(rows.map((row) => [row.name, row.rate]));
@@ -939,7 +1084,7 @@
 		return html`<a class="back" href="${path("invoices")}">All invoices</a>
 			<div class="head"><div><h1>Invoice ${data.bill_no || data.name}</h1><p class="lead">${data.company}, dated ${date(data.bill_date || data.posting_date)}. ${tag(data.state)}</p></div>
 			${review ? "" : html`<a class="btn" href="${pdf("Purchase Invoice", name)}">Download PDF</a>`}</div>
-			${review ? html`<div class="note wait">The buyer is checking this invoice. The payment date is set once they approve it.</div>` : ""}
+			${data.state === "Debit note" ? "" : payStages(data)}
 			<section><dl class="facts">${review ? "" : html`${fact("Payment due", date(data.due_date))}${fact("Unpaid", money(data.outstanding_amount, data.party_account_currency))}`}${fact("Buyer's reference", data.name)}
 				${data.files.length ? html`<div><dt>Your file</dt><dd>${files(data.files)}</dd></div>` : ""}</dl></section>
 			<section><h2>Items</h2><table class="stack"><thead><tr><th>Item</th><th>Order</th><th class="num">Quantity</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead><tbody>
@@ -1185,7 +1330,7 @@
 
 	// ---------- statement ----------
 
-	const paymentTabs = (view) => tabs(view, [["list", "Payments received"], ["statement", "Account statement"]], "payments");
+	const paymentTabs = (view) => tabs(view, [["upcoming", "Coming up"], ["list", "Payments received"], ["statement", "Account statement"]], "payments");
 
 	async function statementPage() {
 		const { from = "", to = "", account = "" } = query();
@@ -1271,7 +1416,7 @@
 	function setCounts({ tasks, unread }) {
 		waiting = tasks;
 		counts = { messages: unread };
-		const place = { quote: "rfqs", confirm: "orders", ship: "orders", invoice: "orders", document: "documents" };
+		const place = { quote: "rfqs", confirm: "orders", ship: "orders", service: "orders", invoice: "orders", document: "documents" };
 		for (const task of tasks) counts[place[task.kind]] = (counts[place[task.kind]] || 0) + 1;
 		counts.home = tasks.length;
 		drawNav();
@@ -1302,14 +1447,14 @@
 			<span class="names"><strong data-supplier-name>${name}</strong><span class="soft small">${boot.user}</span></span>${LINES.down}</button>
 		<div id="account" hidden><div class="top"><span class="face" aria-hidden="true">${initials}</span><div><strong>${boot.user}</strong><span class="soft small" data-supplier-name>${name}</span></div></div>
 			${boot.suppliers.length > 1 ? html`<label for="switch">Supplier</label><select id="switch">${supplierOptions()}</select>` : ""}
-			<a href="/update-password">${LINES.key}Change password</a><a href="/login" data-sign-out>${LINES.out}Sign out</a></div></div>`;
+			${boot.whatsapp ? html`<a href="${path("company")}">${icon("messages")}WhatsApp alerts</a>` : ""}<a href="/update-password">${LINES.key}Change password</a><a href="/login" data-sign-out>${LINES.out}Sign out</a></div></div>`;
 	function bindAccount() {
 		const button = $("#me");
 		const menu = $("#account");
 		const show = (open) => { menu.hidden = !open; button.setAttribute("aria-expanded", open); };
 		button.addEventListener("click", () => show(menu.hidden));
 		if ($("#switch")) $("#switch").addEventListener("change", () => show(false));
-		document.addEventListener("click", (event) => { if (!event.target.closest(".me")) show(false); });
+		document.addEventListener("click", (event) => { if (!event.target.closest(".me") || event.target.closest("#account a")) show(false); });
 		document.addEventListener("keydown", (event) => {
 			if (event.key !== "Escape" || menu.hidden) return;
 			show(false);
@@ -1502,9 +1647,9 @@
 	app.addEventListener("change", (event) => {
 		const drop = event.target.closest(".drop");
 		if (!drop) return;
-		const file = event.target.files[0];
-		drop.classList.toggle("has", Boolean(file));
-		$("strong", drop).textContent = file ? file.name : "Drop a file here or choose one";
+		const chosen = [...event.target.files];
+		drop.classList.toggle("has", Boolean(chosen.length));
+		$("strong", drop).textContent = chosen.length ? chosen.map((file) => file.name).join(", ") : event.target.multiple ? "Drop files here or choose them" : "Drop a file here or choose one";
 	});
 	// downloads: show progress and a readable message, instead of opening an error page
 	app.addEventListener("click", async (event) => {

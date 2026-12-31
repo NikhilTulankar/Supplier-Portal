@@ -6,6 +6,7 @@ frappe.ui.form.on("Purchase Order", {
 		for (const [label, doctype] of [
 			[__("Confirmations and Changes"), "Supplier Order Response"],
 			[__("Shipment Notices"), "Supplier Shipment Notice"],
+			[__("Finished Work"), "Supplier Service Report"],
 		]) {
 			frm.add_custom_button(
 				label,
